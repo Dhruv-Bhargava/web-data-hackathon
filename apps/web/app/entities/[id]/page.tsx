@@ -23,9 +23,17 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
     product: "Products and services", customers: "Customers", milestone: "Company milestone",
     experience: "Professional background", expertise: "Areas of work", stage: "Investment stage",
     investment_focus: "Investment focus", investor_type: "Investor type", focus: "Ecosystem focus",
-    support: "Support and programmes",
+    support: "Support and programmes", founded_on: "Founded", funding: "Funding",
+    business_model: "Business model", affiliation: "Affiliation",
   };
   const facts = entity.evidence.filter((item) => Object.hasOwn(labels, item.field));
+  const unknownFields = entity.kind === "startup"
+    ? [["founded_on", "Founded"], ["funding", "Funding"], ["business_model", "Business model"]]
+    : entity.kind === "person"
+      ? [["affiliation", "Affiliation"], ["expertise", "Areas of work"]]
+      : [];
+  const missing = unknownFields.filter(([field]) => !facts.some((fact) => fact.field === field)
+    && !(field === "affiliation" && entity.related.length));
   const overview = entity.roles.includes("ecosystem") ? "About this ecosystem"
     : entity.kind === "startup" ? "Company overview"
     : entity.kind === "person" ? "Professional overview" : "Overview";
@@ -43,6 +51,7 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
             <dd>{fact.value} <a href={fact.url}>{fact.title}</a></dd>
           </div>
         ))}</dl>}
+        {missing.length > 0 && <p>Still to verify: {missing.map(([, label]) => label).join(", ")}.</p>}
       </section>
       {entity.related.length > 0 && <section aria-labelledby="related-heading">
         <h2 id="related-heading">{entity.roles.includes("ecosystem") ? "Explore the ecosystem" : entity.kind === "person" ? "Companies and affiliations" : "Related profiles"}</h2>

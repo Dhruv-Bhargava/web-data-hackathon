@@ -23,6 +23,8 @@ get("/compare?left=saas-dekho&right=funedulearn", "SaaS Dekho")
 get("/entities/rvcf", "info@rvcf.org")
 get("/entities/scrapingdog", "Manthan Koolwal")
 get("/entities/scrapingdog", "Darshan Khandelwal")
+get("/entities/darshan-khandelwal", "Search data extraction")
+get("/entities/jaipur-startup-ecosystem", "Explore the ecosystem")
 get("/projects", "Sign in to keep private shortlists")
 get("/research", "Sign in to run a research job")
 
