@@ -22,6 +22,15 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
       <h1>{entity.name}</h1>
       <p>{entity.location} &middot; {entity.sector}{entity.roles.length > 0 && ` · ${entity.roles.join(", ")}`}</p>
       <p>{entity.summary}</p>
+      {entity.event_starts_on && <p><time dateTime={entity.event_starts_on}>{entity.event_starts_on}</time>{entity.event_ends_on && entity.event_ends_on !== entity.event_starts_on && <> to <time dateTime={entity.event_ends_on}>{entity.event_ends_on}</time></>}</p>}
+      {entity.kind !== "event" && <section aria-labelledby="contact-heading">
+        <h2 id="contact-heading">Professional contact</h2>
+        {entity.evidence.some((item) => item.field === "professional_contact")
+          ? <ul className="research-items">{entity.evidence.filter((item) => item.field === "professional_contact").map((item) => (
+            <li key={item.url}>{item.value} · <a href={item.url}>{item.title}</a></li>
+          ))}</ul>
+          : <p>No verified professional contact is available.</p>}
+      </section>}
       <section aria-labelledby="evidence-heading">
         <h2 id="evidence-heading">Source evidence</h2>
         {entity.evidence.length ? (

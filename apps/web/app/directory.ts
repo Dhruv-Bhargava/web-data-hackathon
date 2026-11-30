@@ -5,6 +5,8 @@ export type Entity = {
   location: string;
   sector: string;
   summary: string;
+  event_starts_on?: string | null;
+  event_ends_on?: string | null;
 };
 
 export async function directoryRequest(path: string, query?: URLSearchParams) {

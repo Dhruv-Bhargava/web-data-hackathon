@@ -1,5 +1,7 @@
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
+from typing import Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
@@ -31,6 +33,8 @@ class DirectoryEntry(BaseModel):
     location: str
     sector: str
     summary: str
+    event_starts_on: date | None = None
+    event_ends_on: date | None = None
 
 
 class EntityList(BaseModel):
@@ -79,6 +83,7 @@ def ready() -> dict[str, str]:
 def list_entities(
     q: str = Query(default="", max_length=120),
     kind: DiscoveryKind | None = None,
+    timing: Literal["all", "active"] = "all",
     location: str = Query(default="", max_length=100),
     sector: str = Query(default="", max_length=100),
     limit: int = Query(default=24, ge=1, le=100),
@@ -89,6 +94,9 @@ def list_entities(
         filters.append(select(Role.entity_id).where(Role.entity_id == Entity.id, Role.role == kind).exists())
     elif kind:
         filters.append(Entity.kind == kind)
+
+    if kind == DiscoveryKind.event and timing == "active":
+        filters.append(Entity.event_ends_on >= datetime.now(ZoneInfo("Asia/Kolkata")).date())
 
     if location.strip():
         filters.append(func.lower(Entity.location) == location.strip().lower())

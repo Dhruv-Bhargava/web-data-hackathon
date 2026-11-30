@@ -26,14 +26,15 @@ export default async function Discover({
   const kind = categories.find(([value]) => value === params.kind)?.[0] ?? "";
   const requestedPage = Number(read("page", 8));
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+  const timing = kind === "event" && params.timing !== "all" ? "active" : "all";
   const limit = 6;
-  const query = new URLSearchParams({ q, location, sector, limit: String(limit), offset: String((page - 1) * limit) });
+  const query = new URLSearchParams({ q, location, sector, timing, limit: String(limit), offset: String((page - 1) * limit) });
   if (kind) query.set("kind", kind);
   const response = await directoryRequest("/api/v1/entities", query);
   const results: EntityList | null = response?.ok ? await response.json() : null;
 
   function pageHref(target: number) {
-    return `/discover?${new URLSearchParams({ q, kind, location, sector, page: String(target) })}`;
+    return `/discover?${new URLSearchParams({ q, kind, location, sector, timing, page: String(target) })}`;
   }
 
   return (
@@ -41,6 +42,12 @@ export default async function Discover({
       <h1>Discover Jaipur</h1>
       <p className="intro">Explore startups, founders, investors and organisations. Open a profile to see its sources.</p>
       <p className="intro"><Link href="/compare">Compare startups</Link></p>
+      {kind === "event" && <nav className="account-actions intro" aria-label="Event dates">
+        {([["active", "Ongoing and upcoming"], ["all", "All events"]] as const).map(([value, label]) => (
+          <Link key={value} aria-current={timing === value ? "page" : undefined}
+            href={`/discover?${new URLSearchParams({ kind, q, location, sector, timing: value })}`}>{label}</Link>
+        ))}
+      </nav>}
       <div className="directory-layout">
         <form action="/discover" className="directory-filter" aria-label="Filter directory">
           <label>
@@ -77,6 +84,7 @@ export default async function Discover({
                     <small>{entity.kind} &middot; {entity.location}{entity.sector && <> / {entity.sector}</>}</small>
                     <h2><Link href={`/entities/${entity.id}`}>{entity.name}</Link></h2>
                     <p>{entity.summary}</p>
+                  {entity.event_starts_on && <p><time dateTime={entity.event_starts_on}>{entity.event_starts_on}</time>{entity.event_ends_on && entity.event_ends_on !== entity.event_starts_on && <> to <time dateTime={entity.event_ends_on}>{entity.event_ends_on}</time></>}</p>}
                   </li>
                 ))}
               </ul>

@@ -15,7 +15,28 @@ from database import Session
 from models import Claim, Entity, Relationship, Role, Source
 
 
+EVENT_DATES = {
+    "muj-business-conference-2026": (date(2026, 12, 17), date(2026, 12, 19)),
+    "muj-alumni-engineering-to-business": (date(2024, 11, 18), date(2024, 11, 18)),
+}
+
 SEEDS = (
+    ("sameer-kumar-mishra", "person", "Sameer Kumar Mishra", "Education",
+     "Founder of NavKaushal and Mechanical Engineering alumnus of Manipal University Jaipur.",
+     "https://jaipur.manipal.edu/fosta/img/programs/news-letter/Newsletter-July-Dec-2025.pdf",
+     "Manipal University Jaipur alumni newsletter", ("founder", "alumnus")),
+    ("prathit-sharma", "person", "Prathit Sharma", "Engineering",
+     "Manipal University Jaipur alumnus who spoke about his path from engineering to entrepreneurship.",
+     "https://www.jaipur.manipal.edu/fosta/event-details.php?url=533%2Fan-alumni-talk-on-journey",
+     "Manipal University Jaipur event report", ("alumnus",)),
+    ("muj-alumni-engineering-to-business", "event", "Journey from Engineering to Business", "Entrepreneurship",
+     "A Manipal University Jaipur alumni talk about building a company after engineering studies.",
+     "https://www.jaipur.manipal.edu/fosta/event-details.php?url=533%2Fan-alumni-talk-on-journey",
+     "Manipal University Jaipur event report", ()),
+    ("muj-business-conference-2026", "event", "Redefining Business Conference", "Entrepreneurship",
+     "A Manipal University Jaipur conference with a track on innovation, entrepreneurship and startups.",
+     "https://jaipur.manipal.edu/fomca/event-details.php?url=866%2Finternational-conference-on-redefining-business",
+     "Manipal University Jaipur conference listing", ()),
     ("saas-dekho", "startup", "SaaS Dekho", "SaaS",
      "A Jaipur startup that helps businesses find and compare software products.",
      "https://www.aicmuj.com/our-startups", "AIC-MUJ startup roster", ()),
@@ -72,14 +93,17 @@ def save_claim(session, entity_id, source_id, field, claim, status, checked_on=N
 
 def seed(session):
     for entity_id, kind, name, sector, summary, url, title, roles in SEEDS:
+        start, end = EVENT_DATES.get(entity_id, (None, None))
         session.execute(insert(Entity).values(
             id=entity_id, kind=kind, name=name, location="Jaipur", sector=sector,
-            summary=summary, published=True,
+            summary=summary, published=True, event_starts_on=start, event_ends_on=end,
         ).on_conflict_do_nothing())
         source_id = save_source(session, url, title)
         save_claim(session, entity_id, source_id, "summary", summary, "source_checked", date(2026, 11, 30))
         for role in roles:
             session.execute(insert(Role).values(entity_id=entity_id, role=role).on_conflict_do_nothing())
+    contact_source = save_source(session, "https://www.rvcf.org/contact.php", "RVCF contact page")
+    save_claim(session, "rvcf", contact_source, "professional_contact", "info@rvcf.org", "source_checked", date(2026, 11, 30))
     session.execute(insert(Relationship).values(
         origin_id="prateek-mathur-saas-dekho", target_id="saas-dekho", kind="founded",
     ).on_conflict_do_nothing())

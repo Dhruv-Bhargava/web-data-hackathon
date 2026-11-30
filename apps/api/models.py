@@ -23,6 +23,8 @@ class Entity(Base):
     sector: Mapped[str] = mapped_column(String(100))
     summary: Mapped[str] = mapped_column(Text)
     published: Mapped[bool] = mapped_column(default=False)
+    event_starts_on: Mapped[date | None]
+    event_ends_on: Mapped[date | None]
 
 
 class Role(Base):
