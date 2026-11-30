@@ -1,8 +1,9 @@
 import { ProfileEnrichment, type Enrichment } from "./profile-enrichment";
 import { GrowthHistory, type GrowthEvent } from "./growth";
 import Link from "next/link";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowUpRight, Building2, MapPin, UserRound } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Building2, FolderPlus, MapPin, UserRound } from "lucide-react";
 import { accountData, getAccount } from "../../account";
 import { directoryRequest, type Entity } from "../../directory";
 import { Button } from "../../ui/button";
@@ -45,6 +46,22 @@ function ProfileLinks({ items }: { items: Relationship[] }) {
   </li>)}</ul>;
 }
 
+async function ProfileShortlist({ csrf, entityId }: { csrf: string; entityId: string }) {
+  const projects = await accountData<{ id: string; name: string }[]>("projects").catch(() => null);
+  if (!projects?.length) return <Button asChild variant="ghost" size="compact">
+    <Link href="/projects#new-project"><FolderPlus size={16} aria-hidden="true" />{projects ? "Create a project" : "Open projects"}</Link>
+  </Button>;
+  return <form className="profile-shortlist" method="post" action="/account-api/projects">
+    <input type="hidden" name="csrf" value={csrf} /><input type="hidden" name="operation" value="shortlist" />
+    <input type="hidden" name="entity_id" value={entityId} />
+    <select aria-label="Destination project" name="project_id" required defaultValue="">
+      <option value="" disabled>Choose project</option>
+      {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+    </select>
+    <Button type="submit" variant="secondary">Add to project</Button>
+  </form>;
+}
+
 export default async function EntityProfile({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const [response, account] = await Promise.all([
@@ -54,7 +71,6 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
   if (!response?.ok) return <main id="main-content" className="profile-page"><Link href="/discover">Back to discovery</Link><p className="notice" role="status">This profile is temporarily unavailable.</p></main>;
 
   const entity: Profile = await response.json();
-  const projects = account ? await accountData<{ id: string; name: string }[]>("projects").catch(() => null) : null;
   const startup = entity.kind === "startup";
   const person = entity.kind === "person";
   const founder = person && entity.roles.includes("founder");
@@ -86,7 +102,7 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
 
   return (
     <main id="main-content" className="profile-page profile-dossier">
-      <Link className="profile-back" href={startup ? "/discover?kind=startup" : founder ? "/discover?kind=founder" : "/discover"}><ArrowLeft size={16} aria-hidden="true" /> Back to discovery</Link>
+      <Button asChild variant="ghost" size="compact"><Link className="profile-back" href={startup ? "/discover?kind=startup" : founder ? "/discover?kind=founder" : "/discover"}><ArrowLeft size={16} aria-hidden="true" /> Back to discovery</Link></Button>
       <header className="profile-heading">
         <div className="profile-identity">
           <div className="profile-avatar"><Icon size={32} aria-hidden="true" /></div>
@@ -106,20 +122,13 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
             <input type="hidden" name="entity_id" value={entity.id} />
             <Button type="submit" variant="secondary">Bookmark</Button>
           </form>}
-          <a className="action-link button-secondary" href="#evidence-heading">{entity.source_count ?? new Set(entity.evidence.map((item) => item.url)).size} checked sources</a>
+          <Button asChild variant="secondary"><a href="#evidence-heading">{entity.source_count ?? new Set(entity.evidence.map((item) => item.url)).size} checked sources</a></Button>
           {startup && <Button asChild variant="secondary"><Link href={`/compare?${new URLSearchParams({ left: entity.id })}`}>Compare</Link></Button>}
-          {startup && <Link href={account ? `/claim-company?${new URLSearchParams({ company: entity.name })}` : "/onboarding?edit=1&role=founder&goal=list"}>Claim company</Link>}
+          {startup && <Button asChild variant="secondary"><Link href={account ? `/claim-company?${new URLSearchParams({ company: entity.name })}` : "/onboarding?edit=1&role=founder&goal=list"}>Claim company</Link></Button>}
         </div>
-        {account && !!projects?.length && <form className="profile-shortlist" method="post" action="/account-api/projects">
-          <input type="hidden" name="csrf" value={account.csrf} /><input type="hidden" name="operation" value="shortlist" />
-          <input type="hidden" name="entity_id" value={entity.id} />
-          <select aria-label="Destination project" name="project_id" required defaultValue="">
-            <option value="" disabled>Choose project</option>
-            {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
-          </select>
-          <Button type="submit" variant="secondary">Add to project</Button>
-        </form>}
-        {account && projects?.length === 0 && <Link href="/projects#new-project">Create a project to shortlist this profile</Link>}
+        {account && <Suspense fallback={<p className="profile-project-loading" role="status">Loading project options…</p>}>
+          <ProfileShortlist csrf={account.csrf} entityId={entity.id} />
+        </Suspense>}
       </header>
       <nav className="profile-sections" aria-label="Profile sections">
         {sections.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}

@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -39,11 +40,11 @@ export default async function Home({ searchParams }: {
             <p className="eyebrow"><span className="status-dot" /> Jaipur, Rajasthan</p>
             <h1 id="home-title">Find your place in <em>Jaipur’s startup ecosystem.</em></h1>
             <p>Discover founders, investors and events. Follow the sources behind each profile and build a shortlist for your next move.</p>
-            <form action="/discover" className="hero-search" role="search">
+            <Form action="/discover" className="hero-search" role="search">
               <label className="visually-hidden" htmlFor="home-search">Search the Jaipur directory</label>
               <input id="home-search" name="q" type="search" maxLength={120} placeholder="Try AI founders or incubation" />
               <button type="submit">Search <span aria-hidden="true">→</span></button>
-            </form>
+            </Form>
             <div className="hero-links">
               <Link href="/discover">Browse directory <span aria-hidden="true">↗</span></Link>
               <Link href="/research">Open research <span aria-hidden="true">↗</span></Link>

@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import { accountData, getAccount } from "../account";
 import { DiscoveryResults } from "./results";
@@ -92,7 +93,7 @@ export default async function Discover({
       <div className="directory-layout">
         <details className="discovery-filters" open>
           <summary>Filters</summary>
-          <form action="/discover" className="directory-filter" aria-label="Filter directory">
+          <Form action="/discover" className="directory-filter" aria-label="Filter directory">
           <input type="hidden" name="view" value={view} />
           {kind === "event" && <input type="hidden" name="timing" value={timing} />}
           <label>
@@ -125,7 +126,7 @@ export default async function Discover({
           </label>}
           <Button type="submit">Apply filters</Button>
           {(kind || activeFilters.some(([, label]) => label)) && <Link href="/discover">Clear filters</Link>}
-          </form>
+          </Form>
         </details>
         {results === null ? (
           <Notice tone="error">The directory is temporarily unavailable. Try again shortly.</Notice>

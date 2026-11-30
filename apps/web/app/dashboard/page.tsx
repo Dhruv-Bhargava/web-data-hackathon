@@ -1,3 +1,4 @@
+import Form from "next/form";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowRight, ArrowUpRight, CalendarDays, FolderPlus, MapPin, Search, Sparkles } from "lucide-react";
@@ -77,10 +78,10 @@ export default async function Dashboard({ searchParams }: {
       </header>
       {created === "ecosystem" && account.ecosystems.length > 0 && <Notice tone="success">Your ecosystem was created.</Notice>}
       <section className="dash-search" aria-label="Discover in Jaipur">
-        <form action="/discover" role="search" aria-label="Search Jaipur’s ecosystem">
+        <Form action="/discover" role="search" aria-label="Search Jaipur’s ecosystem">
           <Input name="q" type="search" required maxLength={120} aria-label="Search startups, founders, investors or alumni" placeholder="Find startups, founders, investors, and alumni" />
           <Button type="submit"><Search size={16} aria-hidden="true" /> Search</Button>
-        </form>
+        </Form>
         <div className="dash-suggestions">
           <Link href={action[0]}>{action[1]} <ArrowUpRight size={14} aria-hidden="true" /></Link>
           {account.portal !== "founder" && action[0] !== "/ecosystems/new" && <Link href="/ecosystems/new">Create an ecosystem</Link>}
