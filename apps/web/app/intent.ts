@@ -2,6 +2,10 @@ export const roles = [
   ["researcher", "Researcher"],
   ["organizer", "Event Organizer"],
   ["founder", "A Founder"],
+  ["student", "Student"],
+  ["investor", "Investor"],
+  ["mentor", "Mentor"],
+  ["representative", "Organisation representative"],
 ] as const;
 
 export const goals = [

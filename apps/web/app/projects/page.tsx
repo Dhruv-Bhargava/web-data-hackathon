@@ -24,7 +24,7 @@ export default async function Projects({ searchParams }: {
   if (!account) return (
     <main id="main-content" className="account-page">
       <h1>Projects</h1><p>Sign in to keep private shortlists and manage invitation drafts.</p>
-      <Link className="action-link" href="/onboarding">Get started</Link>
+      <Link className="action-link" href="/login?next=%2Fprojects">Sign in to projects</Link>
     </main>
   );
   const [projects, project, directory] = await Promise.all([

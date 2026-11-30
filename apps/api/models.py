@@ -74,6 +74,7 @@ class Account(Base):
     issuer: Mapped[str] = mapped_column(String(255))
     subject: Mapped[str] = mapped_column(String(255))
     password_hash: Mapped[str | None] = mapped_column(String(160))
+    profile_details: Mapped[str | None] = mapped_column(Text)
     role: Mapped[str] = mapped_column(String(24))
     portal: Mapped[str] = mapped_column(String(24))
     goals: Mapped[str] = mapped_column(Text)

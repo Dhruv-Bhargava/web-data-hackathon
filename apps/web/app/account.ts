@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 const sessionCookie = "node0_session";
 const allowedActions: Record<string, string[]> = {
   GET: ["start", "callback", "project-export"],
-  POST: ["sign-out", "ecosystems", "claims", "research", "projects", "password"],
+  POST: ["sign-out", "ecosystems", "claims", "research", "projects", "password", "onboarding"],
 };
 
 type Account = {
@@ -11,6 +11,7 @@ type Account = {
   portal: "student" | "general" | "founder";
   goals: string[];
   csrf: string;
+  profile?: { name?: string; affiliation?: string; designation?: string; location?: string; roles?: string[]; interests?: string[] };
   ecosystems: { id: string; name: string; description: string }[];
   claims: { company: string; status: string }[];
 };

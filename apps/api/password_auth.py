@@ -12,7 +12,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from starlette.concurrency import run_in_threadpool
 
-from accounts import GOALS, ROLES, next_page, portal_for, redirect
+from accounts import GOALS, ROLES, intended_destination, next_page, onboarding_path, portal_for, redirect
 from database import Session
 from identity import APP_ORIGIN, DEVELOPMENT, ENABLED, SESSION_SECRET
 from urllib.parse import urlsplit
@@ -50,7 +50,7 @@ def reserve_attempt(email):
 def authenticate(email, password, operation, role, goals):
     if not reserve_attempt(email):
         return None, "limited"
-    values = {"role": role, "portal": portal_for(goals), "goals": json.dumps(goals)}
+    values = {"role": role or "researcher", "portal": portal_for(goals), "goals": json.dumps(goals)}
     if operation == "register":
         salt = secrets.token_bytes(16)
         encoded = salt.hex() + ":" + derive(password, salt).hex()
@@ -68,7 +68,7 @@ def authenticate(email, password, operation, role, goals):
         match = hmac.compare_digest(derive(password, bytes.fromhex(salt)).hex(), expected)
         if not account or not account.password_hash or not match:
             return None, "credentials"
-        for field, value in values.items():
+        for field, value in (values.items() if role else ()):
             setattr(account, field, value)
         return account.id, ""
 
@@ -95,7 +95,11 @@ async def password_login(request: Request):
     role = str(form.get("role", ""))
     goals = sorted(set(str(form.get("goals", "")).split(",")))
     operation = str(form.get("operation", ""))
-    if role not in ROLES or not set(goals) <= GOALS or operation not in {"login", "register"}:
+    returning = not role and goals == [""]
+    destination = intended_destination(str(form.get("next", "")))
+    if returning:
+        goals = ["explore"]
+    if (not returning and role not in ROLES) or not set(goals) <= GOALS or operation not in {"login", "register"}:
         return redirect("/onboarding")
 
     portal = portal_for(goals)
@@ -107,7 +111,13 @@ async def password_login(request: Request):
         if account_id:
             request.session.clear()
             request.session.update(account=account_id, csrf=secrets.token_urlsafe(32))
+            if operation == "register":
+                return redirect(onboarding_path(role, goals))
+            if returning:
+                return redirect(destination)
             return redirect(next_page(portal, goals, role))
+    if returning:
+        return redirect("/login?" + urlencode({"email_error": error, "mode": operation, "next": destination}))
     query = urlencode([("role", role), *(("goal", goal) for goal in goals),
                        ("email_error", error), ("mode", operation)])
     return redirect(f"/login/{portal}?{query}")

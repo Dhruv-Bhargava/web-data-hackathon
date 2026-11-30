@@ -1,6 +1,6 @@
 import json
 import secrets
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 from uuid import uuid4
 
 from authlib.integrations.base_client import OAuthError
@@ -17,7 +17,7 @@ from database import Session
 from identity import APP_ORIGIN, ENABLED, SESSION_SECRET, oauth, provider_subject, providers
 from models import Account, Ecosystem, FounderClaim
 
-ROLES = {"researcher", "organizer", "founder"}
+ROLES = {"researcher", "organizer", "founder", "student", "investor", "mentor", "representative"}
 GOALS = {"research", "connect", "organize", "list", "events", "alumni", "explore"}
 router = APIRouter(prefix="/account-api")
 
@@ -51,8 +51,8 @@ def next_page(portal, goals, role):
         "organizer": ("events", "event"),
         "founder": ("connect", "person"),
     }
-    goal, kind = role_destination[role]
-    if goal in goals:
+    goal, kind = role_destination.get(role, ("explore", ""))
+    if kind and goal in goals:
         return f"/discover?kind={kind}"
     if "events" in goals:
         return "/discover?kind=event"
@@ -79,9 +79,9 @@ def require_account(request):
     return account
 
 
-async def authorized_form(request):
+async def authorized_form(request, *, max_fields=8):
     account = await run_in_threadpool(require_account, request)
-    form = await request.form(max_fields=8, max_files=0, max_part_size=8192)
+    form = await request.form(max_fields=max_fields, max_files=0, max_part_size=8192)
     token = form.get("csrf")
     expected = request.session.get("csrf")
     if not isinstance(token, str) or not expected or not secrets.compare_digest(token, expected):
@@ -94,22 +94,35 @@ def status():
     return {"providers": list(providers), "origin": APP_ORIGIN if ENABLED else None, "password": ENABLED}
 
 
+def intended_destination(value):
+    allowed = {"/", "/projects", "/research", "/ecosystems/new", "/claim-company"}
+    return value if value in allowed else "/"
+
+
 @router.get("/start")
-async def start(request: Request, role: str = "", goals: str = "", provider: str = ""):
-    chosen = sorted(set(goals.split(",")))
+async def start(request: Request, role: str = "", goals: str = "", provider: str = "", next: str = ""):
+    returning = not role and not goals
+    chosen = ["explore"] if returning else sorted(set(goals.split(",")))
+    role = "researcher" if returning else role
     if role not in ROLES or not set(chosen) <= GOALS:
         return redirect("/onboarding")
     provider = provider or ("oidc" if "oidc" in providers else "")
     if provider not in providers:
         raise HTTPException(503, "Sign-in has not been configured.")
     state = secrets.token_urlsafe(32)
-    request.session["intent"] = {"role": role, "goals": chosen, "state": state, "provider": provider}
+    request.session["intent"] = {"role": role, "goals": chosen, "state": state, "provider": provider, "returning": returning, "next": intended_destination(next)}
     try:
         return await oauth.create_client(provider).authorize_redirect(
             request, APP_ORIGIN + "/account-api/callback", state=state,
         )
     except (OAuthError, HTTPError):
-        return redirect("/onboarding?error=sign-in")
+        return oauth_failure(request.session.pop("intent", None))
+
+
+def oauth_failure(intent):
+    if intent and intent.get("returning"):
+        return redirect("/login?" + urlencode({"error": "sign-in", "next": intent["next"]}))
+    return redirect("/onboarding?error=sign-in")
 
 
 def save_account(issuer, subject, intent):
@@ -120,28 +133,46 @@ def save_account(issuer, subject, intent):
     }
     statement = insert(Account).values(**values)
     with Session.begin() as db:
+        created = db.scalar(statement.on_conflict_do_nothing(
+            index_elements=[Account.issuer, Account.subject],
+        ).returning(Account.id))
+        if created:
+            return created, True
+        if intent.get("returning"):
+            existing = db.scalar(select(Account.id).where(Account.issuer == issuer, Account.subject == subject))
+            return existing, False
         return db.scalar(statement.on_conflict_do_update(
             index_elements=[Account.issuer, Account.subject],
             set_={key: values[key] for key in ("role", "portal", "goals")},
-        ).returning(Account.id))
+        ).returning(Account.id)), False
 
 
 @router.get("/callback")
 async def callback(request: Request):
     intent = request.session.get("intent")
     provider = intent.get("provider") if intent else None
-    if provider not in providers or request.query_params.get("state") != intent["state"]:
-        return redirect("/onboarding?error=sign-in")
+    if not intent or provider not in providers or request.query_params.get("state") != intent["state"]:
+        return oauth_failure(intent)
     try:
         subject = await provider_subject(provider, request)
     except (OAuthError, HTTPError, JoseError, ValueError):
-        return redirect("/onboarding?error=sign-in")
+        return oauth_failure(request.session.pop("intent", None))
     if not subject:
-        return redirect("/onboarding?error=sign-in")
-    account_id = await run_in_threadpool(save_account, providers[provider], subject, intent)
+        return oauth_failure(request.session.pop("intent", None))
+    account_id, created = await run_in_threadpool(save_account, providers[provider], subject, intent)
     request.session.clear()
     request.session.update(account=account_id, csrf=secrets.token_urlsafe(32))
+    if created:
+        return redirect(onboarding_path("" if intent.get("returning") else intent["role"], intent["goals"]))
+    if intent.get("returning"):
+        return redirect(intent["next"])
     return redirect(next_page(portal_for(intent["goals"]), intent["goals"], intent["role"]))
+
+
+def onboarding_path(role, goals):
+    if not role:
+        return "/onboarding"
+    return "/onboarding?" + urlencode([("role", role), *(("goal", goal) for goal in goals)])
 
 
 @router.get("/me")
@@ -155,6 +186,7 @@ def me(request: Request):
             FounderClaim.account_id == account.id,
         ).order_by(FounderClaim.company)).all()
     return {
+        "profile": json.loads(account.profile_details or "{}"),
         "role": account.role, "portal": account.portal, "goals": json.loads(account.goals),
         "csrf": request.session["csrf"],
         "ecosystems": [
@@ -213,3 +245,29 @@ async def create_claim(request: Request):
     ).on_conflict_do_nothing(index_elements=[FounderClaim.account_id, FounderClaim.company_key])
     await run_in_threadpool(insert_record, statement)
     return redirect("/claim-company?submitted=1")
+
+
+@router.post("/onboarding")
+async def finish_onboarding(request: Request):
+    account, form = await authorized_form(request, max_fields=25)
+    roles = list(dict.fromkeys(form.getlist("role")))
+    goals = list(dict.fromkeys(form.getlist("goal")))
+    interests = list(dict.fromkeys(form.getlist("interest")))
+    industries = {"AI", "SaaS", "FinTech", "EdTech", "Healthcare", "Sustainability"}
+    if not roles or not goals or not set(roles) <= ROLES or not set(goals) <= GOALS or not set(interests) <= industries:
+        return redirect("/onboarding?error=answers")
+    profile = {key: str(form.get(key, "")).strip()[:limit] for key, limit in (
+        ("name", 80), ("affiliation", 120), ("designation", 80), ("location", 100),
+    )}
+    profile.update(roles=roles, interests=interests)
+    await run_in_threadpool(save_preferences, account.id, roles[0], goals, profile)
+    return redirect(next_page(portal_for(goals), goals, roles[0]))
+
+
+def save_preferences(account_id, role, goals, profile):
+    with Session.begin() as db:
+        account = db.get(Account, account_id)
+        account.role = role
+        account.portal = portal_for(goals)
+        account.goals = json.dumps(goals)
+        account.profile_details = json.dumps(profile)

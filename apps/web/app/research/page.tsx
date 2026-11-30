@@ -22,7 +22,7 @@ export default async function Research({ searchParams }: {
     <main id="main-content" className="account-page">
       <h1>Research</h1>
       <p>Sign in to run a research job and keep your sources together.</p>
-      <Link className="action-link" href="/onboarding?edit=1&goal=research">Get started</Link>
+      <Link className="action-link" href="/login?next=%2Fresearch">Sign in to research</Link>
     </main>
   );
   const [history, job, projects] = await Promise.all([
