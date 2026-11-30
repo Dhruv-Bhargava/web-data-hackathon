@@ -28,3 +28,22 @@ Test the archive by restoring it into a new database, checking the entity count 
 ## Hosted release gate
 
 Check /healthz on the HTTPS URL, then complete sign-in, source-backed research, company comparison, project shortlisting, CSV export, invitation tracking and alumni discovery. Check project isolation with two accounts and confirm records survive a service restart. Record the deployed Git SHA and check the provider dashboards for consumption.
+
+## Scrapingdog research routing
+
+Set `SCRAPINGDOG_API_KEY` on the API and research worker. Discovery and profile views read PostgreSQL. Starting a research run can spend credits. Its findings and original evidence are saved and reused when reopening that run. Startup enrichment writes separate cached snapshots.
+
+| Research task | Scrapingdog endpoint |
+| --- | --- |
+| General web discovery | `/google` |
+| Read a curated official page using Web Scraping (general scraper) | `/scrape` |
+| Events and news | `/google_news/v2` |
+| Hiring signals | `/google_jobs` |
+| Locations and venues | `/google_maps` |
+| Search trends | `/google_trends` |
+| Public LinkedIn company or professional profiles | `/profile` |
+| Additional web leads from AI Mode references | `/google/ai_mode` |
+
+The worker calls specialised endpoints when the query or selected focus gives them a purpose. It uses one search page and samples only a few results per channel. LinkedIn headlines are self-reported. Hiring, Maps and Trends results are signals with limited scope. AI Mode contributes original links and discards generated answer text. Only editorially checked claims are published to profiles.
+
+Use the [Scrapingdog documentation](https://www.scrapingdog.com/documentation/) to check endpoint parameters and credit costs. A specialised endpoint failure leaves available Google Search and directory evidence intact.
