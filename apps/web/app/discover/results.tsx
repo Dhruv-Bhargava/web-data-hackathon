@@ -45,12 +45,14 @@ export function DiscoveryResults({ items, view, projects, csrf }: {
       {csrf && !projects.length && <p><Link href="/projects#new-project">Create a project</Link> to shortlist profiles.</p>}
       {view === "cards" ? <ul className="directory-list">
         {items.map((item, index) => <li key={item.id}>
-          <small>{[item.kind, item.location, item.sector].filter(Boolean).join(" · ")}</small>
+          <small><span className="kind-label">{item.kind}</span>{[item.location, item.sector].filter(Boolean).map((label) => ` · ${label}`)}</small>
           <h2><Link href={`/entities/${item.id}`}>{item.name}</Link></h2>
           <p>{item.summary}</p>
           {item.event_starts_on && <p><time dateTime={item.event_starts_on}>{item.event_starts_on}</time>
             {item.event_ends_on && item.event_ends_on !== item.event_starts_on && <> to <time dateTime={item.event_ends_on}>{item.event_ends_on}</time></>}</p>}
-          <div className="discovery-result-actions">{checkbox(item)}{actions(item, index)}</div>
+          <div className="discovery-result-actions">{checkbox(item)}{actions(item, index)}
+            <Link className="profile-link" href={`/entities/${item.id}`} aria-label={`View profile: ${item.name}`}>View profile</Link>
+          </div>
         </li>)}
       </ul> : <div className="discovery-table-wrap" tabIndex={0} role="region" aria-label="Scrollable directory table">
         <table className="discovery-table">

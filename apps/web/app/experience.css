@@ -1,0 +1,181 @@
+/* Shared surfaces and interaction states across the public and account pages. */
+body {
+  background: radial-gradient(ellipse at 75% 0, #33222f 0%, transparent 42rem), var(--canvas);
+}
+.site-header { background: #19141c; }
+.site-header nav a { border-radius: .45rem; }
+.site-header nav a:hover { color: var(--accent); text-decoration: none; }
+.site-header nav .nav-account { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.site-header nav .nav-account:hover { background: var(--accent-hover); }
+.site-footer { background: #19141c; }
+.account-page, .profile-page { max-width: 65rem; }
+.account-page > h1, .profile-page > h1 {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 1rem;
+  font-size: clamp(2.25rem, 5vw, 4rem);
+}
+.account-page > h1 + p, .profile-page > h1 + p { font-size: 1.08rem; }
+.account-form, .directory-filter, .directory-list > li, .evidence-list > li, .ecosystem-list > li {
+  background: linear-gradient(145deg, #ffffff06, transparent 65%), var(--surface);
+  box-shadow: 0 .45rem 1.1rem #08050b24;
+}
+.account-form label { font-size: .94rem; }
+.account-form input:not([type=checkbox],[type=radio]), .account-form select, .account-form textarea {
+  background: #17131b;
+}
+.account-form button:disabled { opacity: .55; cursor: not-allowed; }
+.account-form .choice:hover { border-color: var(--accent); }
+.account-form .choice:has(input:checked) { box-shadow: inset 3px 0 var(--accent); }
+.compare-grid > .account-form { margin-block: 0; }
+.profile-page .evidence-list li a, .research-items a { overflow-wrap: anywhere; }
+.research-items > li { border-top: 1px solid var(--line); padding-block: .65rem; }
+.directory-list > li { border-radius: 1rem; }
+.pagination a { background: var(--surface); border: 1px solid var(--line); border-radius: .7rem; padding: .45rem .8rem; }
+.profile-heading { margin-bottom: 1.35rem; }
+.directory-skeleton { background: linear-gradient(145deg, var(--surface-muted), var(--surface)); }
+
+.setup-page { padding-block: clamp(1.2rem, 5vw, 4rem); }
+.setup-layout { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(1rem, 3vw, 2rem); }
+.setup-panel { background: linear-gradient(145deg, #30232f, var(--surface) 40%); padding: clamp(1.2rem, 3.5vw, 2.6rem); box-shadow: 0 1rem 3rem #08050b3d; }
+.setup-panel h1 { letter-spacing: -.055em; text-wrap: balance; }
+.setup-panel h2 { font-size: clamp(1.25rem, 2.6vw, 1.65rem); }
+.setup-panel .setup-form { box-shadow: none; background: transparent; }
+.setup-portal > * + * { margin-top: 1.25rem; }
+.setup-portal .account-form { border: 0; padding: 0; background: transparent; box-shadow: none; margin: .85rem 0; }
+.setup-portal .account-form button { width: 100%; }
+.portal-intro p { margin-top: .55rem; }
+.portal-context { padding: .9rem 1rem; background: #19151d; border: 1px solid var(--line); border-radius: .85rem; }
+.portal-context-heading { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: .35rem .85rem; }
+.portal-context-heading h2 { font-size: 1rem; letter-spacing: 0; }
+.portal-context > p { margin: .3rem 0 .55rem; }
+.portal-context .selected-goals { font-size: .8rem; }
+.setup-steps li { border: 1px solid var(--line); border-radius: .65rem; padding: .4rem .5rem; text-align: center; }
+.setup-steps [aria-current=step] { background: var(--accent-wash); }
+
+.setup-graph {
+  align-self: start;
+  background: radial-gradient(ellipse at 50% 72%, #3b2735, transparent 67%), #1c1720;
+  padding: clamp(.65rem, 2vw, 1.35rem);
+  box-shadow: 0 1rem 3rem #08050b50;
+}
+.setup-graph figcaption { color: var(--ink); font-size: .95rem; font-weight: 650; padding: .35rem .45rem .65rem; }
+.graph-stage { perspective: 900px; border: 1px solid #61435b; border-radius: 1rem; overflow: hidden; }
+.graph-field {
+  aspect-ratio: 1.24;
+  min-height: 19rem;
+  isolation: auto;
+  background: radial-gradient(ellipse at center, #74485357 0%, transparent 66%),
+    radial-gradient(circle, #c193ac50 1px, transparent 1.3px) 0 0 / 22px 22px, #1c1720;
+  transform-style: preserve-3d;
+}
+.graph-orbit {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 74%;
+  aspect-ratio: 1;
+  border: 1px solid #d7a5b84a;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) rotateX(61deg) rotateZ(-26deg);
+  box-shadow: 0 0 1rem #cf859b33, inset 0 0 1rem #cf859b24;
+  pointer-events: none;
+}
+.graph-orbit-inner { width: 53%; border-color: #ffc18d79; }
+.graph-orbit-outer::after {
+  content: "";
+  position: absolute;
+  top: 12%;
+  left: 13%;
+  width: .48rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffe2bd;
+  box-shadow: 0 0 .85rem .25rem #ffc18d85;
+}
+.graph-edges { overflow: visible; }
+.graph-edges path { stroke: #e9b495; opacity: .78; stroke-width: .36; }
+.graph-node {
+  left: var(--node-x);
+  top: var(--node-y);
+  max-width: 29%;
+  padding: .45rem .65rem;
+  border-color: #9c7188;
+  background: linear-gradient(145deg, #4e3547, #281e2c);
+  box-shadow: 0 .2rem 0 #160f1c, 0 .45rem 1rem #110b1580;
+  transform: translateZ(12px);
+}
+.graph-node small { color: #f2c0ce; }
+.graph-node span { font-size: clamp(.71rem, 1.45vw, .9rem); }
+.node-center {
+  z-index: 1;
+  background: linear-gradient(145deg, #ffe1bc, #ffc18d);
+  border-color: #ffe0c6;
+  color: #301d20;
+  box-shadow: 0 .25rem 0 #8c5444, 0 0 1.4rem #ffab7066;
+  transform: translateZ(27px);
+}
+.node-center small { color: #623d3f; }
+.node-affiliation { border-color: #b58acd; background: linear-gradient(145deg, #513966, #2d233d); }
+.node-role { border-color: #e6a477; background: linear-gradient(145deg, #5b3d37, #32252a); }
+.graph-details { margin-top: .7rem; padding-inline: .45rem; font-size: .85rem; }
+.graph-details summary { width: fit-content; cursor: pointer; color: var(--accent); }
+.graph-details dl { display: grid; gap: .45rem; margin: .65rem 0 0; }
+.graph-details dl div { display: grid; grid-template-columns: minmax(5rem, 22%) 1fr; gap: .45rem; }
+.graph-details dt { color: var(--muted); }
+.graph-details dd { margin: 0; overflow-wrap: anywhere; }
+[data-theme="light"] body { background: var(--canvas); }
+[data-theme="light"] :is(.site-header, .site-footer, .portal-context, .setup-panel, .setup-graph) { background: var(--surface); }
+[data-theme="light"] .account-form :is(input:not([type=checkbox],[type=radio]), select, textarea) { background: var(--surface-muted); }
+[data-theme="light"] :is(.directory-heading, .profile-heading) { background: var(--surface); }
+@media (prefers-reduced-motion: no-preference) {
+  .graph-orbit-outer { animation: network-orbit 6s ease-in-out 2 alternate; }
+  .graph-node { animation-fill-mode: backwards; }
+  @keyframes network-orbit {
+    to { transform: translate(-50%, -50%) rotateX(68deg) rotateZ(32deg); }
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .graph-field { transition: transform .55s ease; }
+  .graph-stage:hover .graph-field { transform: scale(.96) rotateX(5deg) rotateY(-5deg); }
+}
+@media (max-width: 760px) {
+  .setup-layout { grid-template-columns: minmax(0, 1fr); }
+  .setup-panel { grid-row: 1; }
+  .graph-field { min-height: 18rem; }
+}
+@media (max-width: 520px) {
+  .site-header nav { flex-wrap: wrap; justify-content: flex-start; column-gap: .85rem; }
+  .site-header nav .nav-account { padding: .35rem .65rem; }
+  .graph-node { padding: .3rem .33rem; }
+  .graph-node small { font-size: .65rem; }
+}
+
+@media (min-width: 761px) {
+  .setup-layout > .setup-panel { grid-area: 1 / 2; }
+  .setup-layout > .setup-graph { grid-area: 1 / 1; }
+}
+
+.graph-node {
+  --node-depth: 12px;
+  transform: translateZ(var(--node-depth));
+}
+.graph-node.node-center {
+  --node-depth: 27px;
+  max-width: 34%;
+}
+.graph-node span {
+  color: #fff7f1;
+  font-weight: 650;
+  line-height: 1.24;
+  -webkit-line-clamp: 3;
+}
+.node-center span { color: #301d20; }
+@media (prefers-reduced-motion: no-preference) {
+  .graph-node { animation: network-node-pop .36s ease-out backwards; }
+  .graph-node span { animation: none; }
+  @keyframes network-node-pop {
+    from { transform: translateZ(calc(var(--node-depth) - 32px)) scale(.94); }
+    58% { transform: translateZ(calc(var(--node-depth) + 32px)) scale(1.08); }
+    to { transform: translateZ(var(--node-depth)) scale(1); }
+  }
+}

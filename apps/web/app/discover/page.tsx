@@ -71,7 +71,7 @@ export default async function Discover({
           <Link href={researchHref}>Research beyond the directory ↗</Link>
         </div>
       </header>
-      <nav className="account-actions intro" aria-label="Directory categories">
+      <nav className="category-tabs" aria-label="Directory categories">
         {categories.map(([value, label]) => (
           <Link key={value} aria-current={kind === value ? "page" : undefined}
             href={href({ kind: value })}>

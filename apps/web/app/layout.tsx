@@ -13,6 +13,7 @@ import { ThemeToggle } from "./ui/theme-toggle";
 import "./ui/tokens.css";
 import "./styles.css";
 import "./ui/components.css";
+import "./experience.css";
 
 export const metadata: Metadata = {
   title: { default: "NODE0 | Jaipur’s startup ecosystem", template: "%s | NODE0" },
@@ -34,7 +35,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <Link href="/discover">Discover</Link>
               <Link href="/research">Research</Link>
               {account?.onboarding_pending ? <Link href="/onboarding">Finish setup</Link> : account ? <Link href="/projects">Projects</Link> : <>
-                <Link href="/login">Sign in</Link>
+                <Link href="/projects">Projects</Link>
+                <Link className="nav-sign-in" href="/login">Sign in</Link>
                 <Button asChild size="compact"><Link href="/onboarding">Get started <ArrowUpRight size={15} aria-hidden="true" /></Link></Button>
               </>}
               <ThemeToggle initialTheme={theme} />

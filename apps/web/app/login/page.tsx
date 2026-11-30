@@ -27,7 +27,6 @@ export default async function Login({ searchParams }: {
   return (
     <main id="main-content" className="setup-page">
       <div className="setup-layout">
-        <SetupGraph purposes={[]} />
         <section className="setup-panel setup-portal">
           <Link href="/">Back to NODE0</Link>
           <h1>{register ? "Create your account" : "Sign in to NODE0"}</h1>
@@ -49,6 +48,7 @@ export default async function Login({ searchParams }: {
           </Link></p>
           <p><Link href="/discover">Browse without signing in</Link></p>
         </section>
+        <SetupGraph purposes={[]} />
       </div>
     </main>
   );

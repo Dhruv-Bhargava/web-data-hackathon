@@ -1,20 +1,18 @@
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowUpRight, Search } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { getAccount } from "./account";
 import { directoryRequest, type Entity } from "./directory";
 import { HomeMotion } from "./home-motion";
-import { Button } from "./ui/button";
-import { Input } from "./ui/input";
 
 const destinations = [
-  ["startup", "Startups", "Explore companies building in Jaipur."],
-  ["person", "People", "Find founders, mentors and potential judges."],
-  ["investor", "Investors", "Find investment organisations."],
-  ["event", "Events", "See what's happening across the city."],
-  ["alumnus", "Alumni", "Discover alumni in the ecosystem."],
-  ["organisation", "Organisations", "Explore institutions and ecosystem partners."],
+  ["startup", "Startups", "Explore companies building in Jaipur.", "ST"],
+  ["person", "People", "Find founders, mentors and potential judges.", "PE"],
+  ["investor", "Investors", "Find investment organisations.", "IN"],
+  ["event", "Events", "See what's happening across the city.", "EV"],
+  ["alumnus", "Alumni", "Discover alumni in the ecosystem.", "AL"],
+  ["organisation", "Organisations", "Explore institutions and ecosystem partners.", "OR"],
 ] as const;
 
 const workflows = [
@@ -38,15 +36,25 @@ export default async function Home({ searchParams }: {
         <section className="hero" aria-labelledby="home-title">
           <Image src="/brand/jaipur-hero.webp" alt="" fill priority sizes="(min-width: 1300px) 1240px, 94vw" className="hero-photo" />
           <div className="hero-copy">
-            <h1 id="home-title">Meet Jaipur’s<br className="hero-break" /> startup ecosystem.</h1>
-            <p>Find startups, founders, and investors in one directory. Follow published sources from discovery to decision.</p>
-            <form action="/discover" className="landing-search" role="search" aria-label="Search the directory">
-              <Input type="search" name="q" aria-label="Company, founder, or sector" placeholder="Company, founder, or sector" maxLength={120} required />
-              <Button type="submit"><Search size={16} aria-hidden="true" /> Search</Button>
+            <p className="eyebrow"><span className="status-dot" /> Jaipur, Rajasthan</p>
+            <h1 id="home-title">Find your place in <em>Jaipur’s startup ecosystem.</em></h1>
+            <p>Discover founders, investors and events. Follow the sources behind each profile and build a shortlist for your next move.</p>
+            <form action="/discover" className="hero-search" role="search">
+              <label className="visually-hidden" htmlFor="home-search">Search the Jaipur directory</label>
+              <input id="home-search" name="q" type="search" maxLength={120} placeholder="Try AI founders or incubation" />
+              <button type="submit">Search <span aria-hidden="true">→</span></button>
             </form>
-            <div className="landing-actions">
-              <Link className="action-link hero-action" href="/discover">Explore the directory <ArrowUpRight size={16} aria-hidden="true" /></Link>
-              <Link className="action-link landing-hero-secondary" href="/login?mode=register">Create an account</Link>
+            <div className="hero-links">
+              <Link href="/discover">Browse directory <span aria-hidden="true">↗</span></Link>
+              <Link href="/research">Open research <span aria-hidden="true">↗</span></Link>
+            </div>
+          </div>
+          <div className="hero-scene" aria-hidden="true">
+            <div className="orbital-system">
+              <span className="orbit orbit-one" />
+              <span className="orbit orbit-two" />
+              <span className="orbit orbit-three" />
+              <span className="orbital-core">N0</span>
             </div>
           </div>
         </section>
@@ -69,16 +77,20 @@ export default async function Home({ searchParams }: {
         </section>
 
         <section className="home-directory" aria-labelledby="browse-title">
-          <div className="section-heading">
-            <h2 id="browse-title">Browse by interest</h2>
-            <p>Start with a category. Open any profile to see its published sources.</p>
+          <div className="section-heading browse-heading">
+            <h2 id="browse-title">Explore the ecosystem</h2>
+            <Link href="/discover">View directory <span aria-hidden="true">↗</span></Link>
           </div>
-          <ul className="landing-records">
-            {destinations.map(([kind, title, description]) => (
-              <li key={kind}><Link href={`/discover?kind=${kind}`}>
-                <strong>{title}</strong><span>{description}</span>
-                <ArrowUpRight size={18} aria-hidden="true" />
-              </Link></li>
+          <ul className="category-grid">
+            {destinations.map(([kind, title, description, mark]) => (
+              <li key={kind}>
+                <Link className="category-card" href={`/discover?kind=${kind}`}>
+                  <span className="category-icon" aria-hidden="true">{mark}</span>
+                  <span className="category-arrow" aria-hidden="true">↗</span>
+                  <h3>{title}</h3>
+                  <p>{description}</p>
+                </Link>
+              </li>
             ))}
           </ul>
         </section>
