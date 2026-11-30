@@ -179,9 +179,7 @@ def structured_profile(data, company, source):
     return sections
 
 
-def retrieve_scrapingdog(company, slug):
-    prefix = "company" if company else "in"
-    source = f"https://www.linkedin.com/{prefix}/{slug}/"
+def scrapingdog_profile(company, slug):
     try:
         with httpx.Client(timeout=httpx.Timeout(55, connect=8)) as client:
             response = provider_get(client, "https://api.scrapingdog.com/profile", {
@@ -194,7 +192,12 @@ def retrieve_scrapingdog(company, slug):
     identity_field = "universal_name_id" if company else "public_identifier"
     if not isinstance(data, dict) or str(data.get(identity_field, "")).casefold() != slug:
         raise HTTPException(502, "Scrapingdog did not return a matching profile.")
-    return structured_profile(data, company, source)
+    return data
+
+
+def retrieve_scrapingdog(company, slug):
+    prefix = "company" if company else "in"
+    return structured_profile(scrapingdog_profile(company, slug), company, f"https://www.linkedin.com/{prefix}/{slug}/")
 
 
 def retrieve(company, slug, key):

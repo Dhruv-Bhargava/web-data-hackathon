@@ -3,7 +3,7 @@ import { cache } from "react";
 
 const sessionCookie = "node0_session";
 const allowedActions: Record<string, string[]> = {
-  GET: ["start", "callback", "project-export"],
+  GET: ["company-analytics-status", "start", "callback", "project-export"],
   POST: ["sign-out", "ecosystems", "claims", "research", "projects", "password", "onboarding", "enrich-profile", "bookmarks", "moderation", "refresh-company-analytics"],
 };
 
@@ -82,7 +82,7 @@ export async function forwardAccountRequest(request: Request, action: string) {
   try {
     const upstream = await fetch(url, {
       method: request.method, headers, body, cache: "no-store",
-      redirect: "manual", signal: AbortSignal.timeout(action === "refresh-company-analytics" ? 150000 : action === "enrich-profile" ? 75000 : 15000),
+      redirect: "manual", signal: AbortSignal.timeout(action === "enrich-profile" ? 75000 : 15000),
     });
     const responseHeaders = new Headers({ "Cache-Control": "no-store" });
     for (const name of ["Location", "Content-Type", "Content-Disposition"]) {

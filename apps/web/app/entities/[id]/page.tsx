@@ -88,13 +88,13 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
   ] as const : [
     ["details", "Details", ["focus", "support", "stage", "investment_focus", "investor_type"]],
   ] as const;
-  const visibleGroups = groups.filter(([, , fields]) => startup || person || entity.evidence.some((item) =>
+  const visibleGroups = groups.filter(([, , fields]) => entity.evidence.some((item) =>
     (fields as readonly string[]).includes(item.field)));
   const sections = [
     ["overview-heading", "Overview"], ...visibleGroups.map(([id, label]) => [id, label]),
     ...(startup ? [["analytics-heading", "Company analytics"]] : []),
     ...(entity.growth?.length ? [["growth-timeline", "Company evolution"]] : []),
-    ...(startup || entity.founders.length ? [["founders-heading", "Founding team"]] : []),
+    ...(entity.founders.length ? [["founders-heading", "Founding team"]] : []),
     ...(entity.related.length ? [["related-heading", relatedHeading]] : []),
     ...(entity.kind !== "event" ? [["contact-heading", "Contact"]] : []), ["evidence-heading", "Sources"],
   ];
@@ -147,17 +147,17 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
             <p>{entity.summary}</p>
             {entity.event_starts_on && <p><time dateTime={entity.event_starts_on}>{entity.event_starts_on}</time>{entity.event_ends_on && entity.event_ends_on !== entity.event_starts_on && <> to <time dateTime={entity.event_ends_on}>{entity.event_ends_on}</time></>}</p>}
           </section>
-          {(startup || entity.founders.length > 0) && <section className="profile-panel" aria-labelledby="founders-heading">
+          {entity.founders.length > 0 && <section className="profile-panel" aria-labelledby="founders-heading">
             <h2 id="founders-heading">Founding team</h2>
-            {entity.founders.length ? <ProfileLinks items={entity.founders} /> : <p>Not publicly available.</p>}
+            <ProfileLinks items={entity.founders} />
           </section>}
           {visibleGroups.map(([id, title, fields]) => {
             const rows = fields.map((field) => [field, entity.evidence.flatMap((item, index) => item.field === field ? [{ item, index }] : [])] as const);
             return <section className="profile-panel" key={id} aria-labelledby={id}>
               <h2 id={id}>{title}</h2>
-              <dl className="profile-facts">{rows.map(([field, facts]) => <div key={field}>
+              <dl className="profile-facts">{rows.filter(([, facts]) => facts.length > 0).map(([field, facts]) => <div key={field}>
                 <dt>{labels[field]}</dt>
-                <dd>{facts.length ? facts.map(({ item, index }) => <p key={index}>{field === "website" ? <ProfileSourceLink href={item.url}>{item.value}</ProfileSourceLink> : item.value} {factLink(index)}</p>) : "Not publicly available."}</dd>
+                <dd>{facts.map(({ item, index }) => <p key={index}>{field === "website" ? <ProfileSourceLink href={item.url}>{item.value}</ProfileSourceLink> : item.value} {factLink(index)}</p>)}</dd>
               </div>)}</dl>
             </section>;
           })}
@@ -177,7 +177,9 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
               <small>Retrieved <time dateTime={item.fetched_at}>{item.fetched_at.slice(0, 10)}</time></small>
             </li>)}</ul>}
           </section>}
-          {entity.enrichment && <ProfileEnrichment key={entity.id} initial={entity.enrichment} entityId={entity.id} csrf={account?.csrf} />}
+          {startup && entity.enrichment && !entity.enrichment.available &&
+            <p><a href="#analytics-heading">Research company information</a> using websites and public news.</p>}
+          {entity.enrichment && (!startup || entity.enrichment.available || entity.enrichment.sections.length > 0) && <ProfileEnrichment key={entity.id} initial={entity.enrichment} entityId={entity.id} csrf={account?.csrf} />}
           <section className="profile-panel" aria-labelledby="evidence-heading">
             <h2 id="evidence-heading">Source evidence</h2>
             {entity.evidence.length ? <ol className="profile-evidence">{entity.evidence.map((item, index) =>

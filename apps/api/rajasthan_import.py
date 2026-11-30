@@ -1,3 +1,4 @@
+from urllib.parse import urlsplit
 """Load the checked-in, source-attributed Rajasthan directory snapshot."""
 import json
 import re
@@ -107,6 +108,12 @@ def import_growth(db):
         source_id = db.scalar(select(Source.id).where(Source.url == url))
         db.execute(insert(Claim).values(entity_id=entity_id, source_id=source_id, field="company_name",
             value=name, status="source_checked", checked_on=date(2026, 11, 30)).on_conflict_do_nothing())
+        host = urlsplit(url).hostname or ""
+        domain = host.removeprefix("www.").split(".")
+        if len(domain) == 2 and domain[0] == key:
+            website = f"https://{host}"
+            db.execute(insert(Claim).values(entity_id=entity_id, source_id=source_id, field="website",
+                value=website, status="source_checked", checked_on=date(2026, 11, 30)).on_conflict_do_nothing())
         value = json.dumps([dict(date=when, metric=metric, description=description, amount=amount, unit=unit)
                             for when, metric, description, amount, unit in events])
         statement = insert(Claim).values(entity_id=entity_id, source_id=source_id, field="growth_history",

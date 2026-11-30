@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart,
   PolarAngleAxis, PolarGrid, Radar, RadarChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -17,18 +17,33 @@ type Observation = {
   value: number | null; unit: string | null; amount: string; investors: string[]; source: number; quote: string;
 };
 
-type Report = { updated_at: string; sources: Evidence[]; records: Observation[] };
-export type AnalyticsState = { configured: boolean; report: Report | null };
+type Report = { updated_at: string | null; sources: Evidence[]; records: Observation[]; coverage?: Record<string, string>; warning?: string | null };
+export type AnalyticsState = {
+  configured: boolean; report: Report | null;
+  job_status?: "queued" | "running" | "completed" | "failed"; job_error?: string;
+};
 type Point = { name: string; value: number; source: number; time?: number };
 
 const metrics = [
   ["funding", "Total funding"], ["revenue", "Revenue"], ["valuation", "Valuation"],
   ["employees", "Employees"], ["growth", "YoY revenue growth"], ["markets", "Countries served"],
+  ["employees_min", "Reported minimum team size"], ["mrr", "Monthly recurring revenue"],
+  ["arr", "Annual recurring revenue"], ["stores", "Stores"], ["customers", "Customers"],
+  ["merchants_min", "Reported minimum merchants"],
 ] as const;
 const colors = ["var(--accent)", "#b98467", "#808da9", "#669f94", "#9b87ac", "#be9a5e"];
 const number = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 const compact = new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 1 });
-const compareMetrics = metrics.filter(([key]) => key !== "valuation");
+const compareMetrics = metrics.filter(([key]) => ["funding", "revenue", "employees", "growth", "markets", "stores"].includes(key));
+const trendMetrics = metrics.filter(([key]) => !["funding", "valuation", "markets"].includes(key));
+const factLabels: Record<string, string> = {
+  overview: "Overview", founded: "Founded", website: "Website", business_model: "Business model",
+  leadership: "Leadership and founders", products: "Products and services", customers: "Customers",
+};
+const coverageGroups: Record<string, string> = {
+  funding: "Funding and valuation", funding_news: "Funding news", company: "Company details", leadership: "Leadership", products: "Products and customers",
+  metrics: "Business metrics", developments: "Company developments", competitors: "Competitors",
+};
 
 function latest(rows: Observation[], kind: string, unit?: string) {
   return rows.filter(row => row.kind === kind && row.value !== null && (!unit || row.unit === unit))
@@ -150,40 +165,72 @@ export function CompanyAnalytics({ entityId, company, initial, csrf }: {
   entityId: string; company: string; initial: AnalyticsState | null; csrf?: string;
 }) {
   const [report, setReport] = useState(initial?.report ?? null);
-  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [jobStatus, setJobStatus] = useState(initial?.job_status);
+  const loading = submitting || jobStatus === "queued" || jobStatus === "running";
   const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initial?.job_error ?? "");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [selectedCurrency, setSelectedCurrency] = useState("");
   const [selectedPeers, setSelectedPeers] = useState<string[] | null>(null);
-  const [trendMetric, setTrendMetric] = useState("employees");
   const [comparison, setComparison] = useState("funding");
   const [selectedComparisonUnit, setSelectedComparisonUnit] = useState("");
 
+  useEffect(() => {
+    if (jobStatus !== "queued" && jobStatus !== "running") return;
+    let cancelled = false;
+    let timer: number;
+    async function poll() {
+      try {
+        const response = await fetch("/account-api/company-analytics-status?" + new URLSearchParams({ id: entityId }));
+        if (response.ok) {
+          const state: AnalyticsState = await response.json();
+          if (cancelled) return;
+          setJobStatus(state.job_status);
+          if (state.job_status === "completed") {
+            setReport(state.report);
+            setMessage("Company analytics updated.");
+            return;
+          }
+          if (state.job_status === "failed") {
+            setError(state.job_error ?? "Company research could not be completed.");
+            setMessage("");
+            return;
+          }
+        }
+      } catch {
+        // A brief connection failure does not cancel the background job.
+      }
+      if (!cancelled) timer = window.setTimeout(poll, 5000);
+    }
+    timer = window.setTimeout(poll, 2500);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [entityId, jobStatus]);
+
   async function refresh() {
     if (!csrf || loading) return;
-    setLoading(true);
+    setSubmitting(true);
     setError("");
-    setMessage("Collecting and analysing public sources…");
+    setMessage("");
     try {
       const response = await fetch("/account-api/refresh-company-analytics", {
         method: "POST",
         body: new URLSearchParams({ entity_id: entityId, csrf }),
       });
       const result = await response.json().catch(() => null);
-      if (!response.ok || !Array.isArray(result?.records)) {
+      if (!response.ok || !result) {
         setError(typeof result?.detail === "string" ? result.detail : "Could not refresh company analytics.");
-        setMessage("");
         return;
       }
-      setMessage(result.updated_at === report?.updated_at ? "Showing the latest cached report." : "Company analytics updated.");
-      setReport(result);
+      setJobStatus(result.job_status);
+      setReport(result.report);
+      if (result.job_status === "failed") setError(result.job_error ?? "Company research could not be completed.");
+      else if (result.job_status !== "queued" && result.job_status !== "running") setMessage("Showing the latest cached report.");
     } catch {
       setError("Could not reach company analytics. Try again shortly.");
-      setMessage("");
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   }
 
@@ -210,11 +257,24 @@ export function CompanyAnalytics({ entityId, company, initial, csrf }: {
     const previous = byStage.get(row.label);
     byStage.set(row.label, { name: row.label, value: (previous?.value ?? 0) + row.value!, source: row.source });
   }
-  const trendRows = historic.filter(row => row.kind === trendMetric && row.period && row.value !== null).sort(byDate);
-  const trendUnit = trendRows.at(-1)?.unit ?? undefined;
-  const trend = trendRows.filter(row => row.unit === trendUnit).map(row => ({
-    name: row.period!, value: row.value!, source: row.source, time: Date.parse(startOfPeriod(row.period!)),
-  }));
+  const trends = trendMetrics.flatMap(([kind, label]) => {
+    const dated = historic.filter(row => row.kind === kind && row.period && row.value !== null).sort(byDate);
+    const units = [...new Set(dated.map(row => row.unit))];
+    return units.flatMap(unit => {
+      const distinct = new Map(dated.filter(row => row.unit === unit).map(row => [row.period!, row]));
+      if (distinct.size < 2) return [];
+      const points = [...distinct.values()].map(row => ({
+        name: row.period!, value: row.value!, source: row.source, time: Date.parse(startOfPeriod(row.period!)),
+      }));
+      const first = points.at(-2)!;
+      const last = points.at(-1)!;
+      const exactSeries = ["employees", "mrr", "arr", "stores", "customers"].includes(kind);
+      const change = exactSeries && first.value > 0 ? 100 * (last.value - first.value) / first.value : null;
+      const note = change === null ? undefined :
+        `${number.format(change)}% change from ${first.name} to ${last.name} across the two latest comparable observations.`;
+      return [{ kind, label, unit: unit ?? undefined, points, note }];
+    });
+  });
   const peers = records.filter(row => row.kind === "competitor" && row.company !== company).slice(0, 8);
   const names = [company, ...peers.filter(row => selectedPeers === null || selectedPeers.includes(row.company)).map(row => row.company)];
   const compared = records.filter(row => names.includes(row.company));
@@ -240,35 +300,67 @@ export function CompanyAnalytics({ entityId, company, initial, csrf }: {
     return [{ name: label, value: position, source: own.source }];
   });
   const insight = (kind: string) => primary.find(row => row.kind === kind && row.detail);
-  const developments = historic.filter(row => ["acquisition", "partnership", "expansion", "launch"].includes(row.kind)).sort((a, b) => byDate(b, a));
+  const developments = historic.filter(row => ["acquisition", "partnership", "expansion", "launch", "milestone"].includes(row.kind)).sort((a, b) => byDate(b, a));
+
+  const facts = primary.filter(row => Object.hasOwn(factLabels, row.kind) && row.value === null);
+  const news = historic.filter(row => row.kind === "news");
+  const undisclosed = primary.filter(row => row.kind === "nondisclosure");
+  const statusRecords: Record<string, string[]> = {
+    funding: ["round", "funding", "valuation"], funding_news: ["news"], company: ["overview", "founded", "website", "business_model"], leadership: ["leadership"], products: ["products", "customers"],
+    metrics: ["revenue", "growth", "mrr", "arr", "employees", "employees_min", "stores", "customers"],
+    developments: ["acquisition", "partnership", "expansion", "launch", "milestone"], competitors: ["competitor"],
+  };
 
   return <section className="company-analytics" aria-labelledby="analytics-heading" aria-busy={loading}>
     <header className="analytics-header">
       <div>
         <h2 id="analytics-heading">Company analytics &amp; funding</h2>
-        {report && <p className="analytics-muted">Updated <time dateTime={report.updated_at}>
-          {report.updated_at.slice(0, 10)}</time> · {report.sources.length} sources</p>}
+        {report && <p className="analytics-muted">{report.updated_at
+          ? <>Research updated <time dateTime={report.updated_at}>{report.updated_at.slice(0, 10)}</time></>
+          : "Source-checked directory history"} · {report.sources.length} sources</p>}
       </div>
       {initial?.configured && (csrf
         ? <button type="button" className="action-link button-secondary" onClick={refresh} disabled={loading}>
-          {loading ? "Refreshing…" : report ? "Refresh analytics" : "Generate analytics"}
+          {loading ? "Refreshing…" : "Discover Missing Information"}
         </button>
-        : <Link href="/login" className="action-link button-secondary">Sign in to refresh</Link>)}
+        : <Link href="/login" className="action-link button-secondary">Sign in to discover missing information</Link>)}
     </header>
+    {jobStatus === "queued" && <p role="status">Research queued. Existing evidence remains available.</p>}
+    {jobStatus === "running" && <p role="status">Collecting and analysing public sources…</p>}
     {message && <p role="status">{message}</p>}
     {error && <p role="alert">{error}</p>}
     {!initial && <p>Company analytics is temporarily unavailable.</p>}
     {initial && !initial.configured && <p className="analytics-muted">Live analytics requires configured Scrapingdog and Gemini providers.</p>}
-    {!report && initial?.configured && <p className="analytics-muted">No report has been collected for {company}.</p>}
+    {report?.warning && <p role="status">{report.warning}</p>}
+    {initial && <details className="analytics-panel">
+      <summary>Research coverage</summary>
+      <dl className="profile-facts">{Object.entries(statusRecords).map(([key, kinds]) => {
+        const recordsForGroup = key === "competitors" ? records : primary;
+        const found = recordsForGroup.some(row => kinds.includes(row.kind));
+        const state = report?.coverage?.[key];
+        return <div key={key}><dt>{coverageGroups[key] ?? "Company developments"}</dt>
+          <dd>{found ? "Evidence available" : state === "failed" ? "Provider or processing failure"
+            : state === "searched" ? "No supporting information found" : "Not researched yet"}</dd></div>;
+      })}</dl>
+      {undisclosed.length > 0 && <ul className="analytics-data">{undisclosed.map((row, index) => <li key={index}>
+        Source reports {row.label} as undisclosed. <Citation source={sources.get(row.source)} quote={row.quote} />
+      </li>)}</ul>}
+    </details>}
     {report && <>
       <dl className="analytics-kpis">{metrics.map(([kind, label]) => {
         const row = latest(primary, kind);
-        return <div key={kind}><dt>{label}</dt><dd>{row?.amount ?? "Unavailable"}</dd>
+        if (!row) return null;
+        return <div key={kind}><dt>{label}</dt><dd>{row.amount}</dd>
           {row && <dd className="analytics-kpi-source">{row.period && <>{row.period} · </>}<Citation source={sources.get(row.source)} quote={row.quote} /></dd>}
         </div>;
       })}</dl>
-      <p className="analytics-muted">Latest reported investment stage: {latestRound?.label ?? "Unavailable"}
-        {latestRound && <> · <Citation source={sources.get(latestRound.source)} quote={latestRound.quote} /></>}</p>
+      {latestRound && <p className="analytics-muted">Latest reported investment stage: {latestRound.label}
+        {" · "}<Citation source={sources.get(latestRound.source)} quote={latestRound.quote} /></p>}
+      {facts.length > 0 && <article className="analytics-panel"><h3>Researched company details</h3>
+        <dl className="profile-facts">{facts.map((row, index) => <div key={index}>
+          <dt>{factLabels[row.kind]}</dt><dd>{row.quote} <Citation source={sources.get(row.source)} /></dd>
+        </div>)}</dl>
+      </article>}
 
       <div className="analytics-controls">
         <label>History from<input type="date" value={from} max={to || undefined} onChange={event => setFrom(event.target.value)} /></label>
@@ -277,36 +369,34 @@ export function CompanyAnalytics({ entityId, company, initial, csrf }: {
         {currencies.length > 1 && <label>Funding currency<select value={currency} onChange={event => setSelectedCurrency(event.target.value)}>
           {currencies.map(unit => <option key={unit}>{unit}</option>)}
         </select></label>}
-        <label>Trend metric<select value={trendMetric} onChange={event => setTrendMetric(event.target.value)}>
-          <option value="employees">Workforce</option><option value="growth">YoY revenue growth</option><option value="revenue">Revenue</option>
-        </select></label>
       </div>
       <div className="analytics-grid">
-        <Chart title="Funding by round" type="bar" points={roundPoints} unit={currency} sources={sources} insight={insight("round_chart")} />
+        {roundPoints.length > 0 && <><Chart title="Funding by round" type="bar" points={roundPoints} unit={currency} sources={sources} insight={insight("round_chart")} />
         <Chart title="Cumulative disclosed funding" type="area" points={cumulative} unit={currency} sources={sources}
           note="Running sum of dated rounds in the selected window and currency." insight={insight("cumulative_chart")} />
         <Chart title="Funding distribution by stage" type="pie" points={[...byStage.values()]} unit={currency} sources={sources}
-          accessibleRows={funded.map(row => ({ name: row.label, source: row.source, value: row.amount }))} insight={insight("distribution_chart")} />
-        <Chart title="Historical company trends" type="line" points={trend.length >= 2 ? trend : []} unit={trendUnit}
-          sources={sources} insight={insight("trend_chart")} />
+          accessibleRows={funded.map(row => ({ name: row.label, source: row.source, value: row.amount }))} insight={insight("distribution_chart")} /></>}
+        {trends.map(series => <Chart key={series.kind + series.unit} title={series.label + " history"} type="line"
+          points={series.points} unit={series.unit} note={series.note} sources={sources} insight={insight("trend_chart")} />)}
       </div>
 
       <div className="analytics-grid">
-        <article className="analytics-panel"><h3>Funding timeline</h3>
-          <EvidenceList rows={[...rounds].reverse()} sources={sources} empty="No funding rounds in this view." /></article>
-        <article className="analytics-panel"><h3>Company developments</h3>
-          <EvidenceList rows={developments} sources={sources} empty="No acquisitions, partnerships, expansions or launches in this view." /></article>
+        {rounds.length > 0 && <article className="analytics-panel"><h3>Funding timeline</h3>
+          <EvidenceList rows={[...rounds].reverse()} sources={sources} empty="No funding rounds in this view." /></article>}
+        {developments.length > 0 && <article className="analytics-panel"><h3>Company developments</h3>
+          <EvidenceList rows={developments} sources={sources} empty="No company milestones in this view." /></article>}
       </div>
-      <article className="analytics-panel"><h3>Funding news</h3>
-        <EvidenceList rows={historic.filter(row => row.kind === "news")} sources={sources} empty="No company-specific funding news was extracted in this view." />
+      {(news.length > 0 || report.sources.some(source => source.published && !from && !to)) && <article className="analytics-panel"><h3>Funding and company news</h3>
+        <EvidenceList rows={news} sources={sources} empty="No company-specific funding news was extracted in this view." />
         {report.sources.some(source => source.published && !from && !to) && <details>
           <summary>News search results</summary>
           <ul className="analytics-data">{report.sources.filter(source => source.published).map(source => <li key={source.id}>
             {source.title} · {source.published} at retrieval · <Citation source={source} />
           </li>)}</ul>
         </details>}
-      </article>
+      </article>}
 
+      {(peers.length > 0 || records.some(row => ["strength", "weakness", "opportunity", "threat"].includes(row.kind))) &&
       <section className="analytics-comparison" aria-labelledby="comparison-heading">
         <h3 id="comparison-heading">Competitor comparison</h3>
         {peers.length === 0 ? <p className="analytics-muted">No relevant competitors were supported by the collected sources.</p> : <>
@@ -325,6 +415,25 @@ export function CompanyAnalytics({ entityId, company, initial, csrf }: {
             {units.length > 1 && <label>Comparison unit<select value={comparisonUnit} onChange={event => setSelectedComparisonUnit(event.target.value)}>
               {units.map(unit => <option key={unit}>{unit}</option>)}
             </select></label>}
+          </div>
+          <div className="analytics-panel discovery-table-wrap">
+            <table className="discovery-table">
+              <caption>Reported company metrics</caption>
+              <thead><tr><th scope="col">Company</th>{compareMetrics.map(([kind, label]) =>
+                <th key={kind} scope="col">{label}</th>)}<th scope="col">Business model</th></tr></thead>
+              <tbody>{names.map(name => {
+                const companyRows = compared.filter(item => item.company === name);
+                const business = companyRows.find(item => item.kind === "business_model");
+                return <tr key={name}><th scope="row">{name}</th>
+                  {compareMetrics.map(([kind]) => {
+                    const row = latest(companyRows, kind);
+                    return <td key={kind}>{row ? <>{row.amount}{row.period && <small>{row.period}</small>}
+                      <Citation source={sources.get(row.source)} /></> : "—"}</td>;
+                  })}
+                  <td>{business ? <>{business.quote} <Citation source={sources.get(business.source)} /></> : "—"}</td>
+                </tr>;
+              })}</tbody>
+            </table>
           </div>
           <div className="analytics-grid">
             <Chart title={compareMetrics.find(([kind]) => kind === comparison)?.[1] ?? "Comparison"}
@@ -346,7 +455,7 @@ export function CompanyAnalytics({ entityId, company, initial, csrf }: {
               .map(row => ({ ...row, label: `${row.company} · ${row.label}` }))}
               sources={sources} empty="No supported assessment." /></article>
         ))}</div>
-      </section>
+      </section>}
     </>}
   </section>;
 }

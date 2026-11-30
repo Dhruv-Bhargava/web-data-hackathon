@@ -87,3 +87,11 @@ Set `SCRAPINGDOG_API_KEY` and `GEMINI_API_KEY` in the backend's ignored root `.e
 Open a published company profile and sign in to generate or refresh its report. Saved reports are publicly readable and are reused for 24 hours. A global limit of eight refresh attempts per rolling day and a five-minute per-company cooldown cover both successful and failed requests. The API uses the existing PostgreSQL enrichment snapshot table.
 
 Financial and workforce values require explicit figures and units in cited evidence. Charts keep currencies separate, use dated disclosures for funding history, and show unavailable data where evidence is missing. The peer radar derives relative ranks from reported metrics. Gemini commentary and SWOT assessments are shown with their source references.
+
+### Company research backfill
+
+The research worker also processes company analytics jobs. Signed-in users can use **Discover Missing Information** and keep browsing while research runs. Reports retain available evidence if a provider search fails. Source-checked milestones appear in the dashboard as soon as the directory seed is imported, even before a live report exists.
+
+To backfill live company reports, configure both provider keys, have a worker running, and run
+`python apps/api/backfill_company_analytics.py woodenstreet cardekho scrapingdog minimalist wijungle`.
+Pass published entity IDs for specific companies or use `--limit` to enqueue a bounded batch. The worker applies the existing provider cooldown and daily budget.
