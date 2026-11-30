@@ -40,6 +40,7 @@ export default async function Discover({
     <main id="main-content" className="directory-page">
       <h1>Discover Jaipur</h1>
       <p className="intro">Explore startups, founders, investors and organisations. Open a profile to see its sources.</p>
+      <p className="intro"><Link href="/compare">Compare startups</Link></p>
       <div className="directory-layout">
         <form action="/discover" className="directory-filter" aria-label="Filter directory">
           <label>

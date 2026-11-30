@@ -1,0 +1,131 @@
+import csv
+from io import StringIO
+from uuid import uuid4
+
+from fastapi import APIRouter, HTTPException, Request, Response
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+from starlette.concurrency import run_in_threadpool
+
+from accounts import authorized_form, redirect, require_account
+from database import Session
+from models import Claim, Entity, Invitation, Project, ShortlistEntry, Source
+
+router = APIRouter(prefix="/account-api")
+STATUSES = {"draft", "sent", "accepted", "declined"}
+EXPORT_FIELDS = ("name", "kind", "location", "sector", "summary", "sources")
+
+
+def owned_project(db, owner_id, project_id):
+    project = db.scalar(select(Project).where(Project.id == project_id, Project.owner_id == owner_id))
+    if not project:
+        raise HTTPException(404, "Project not found.")
+    return project
+
+
+def shortlist(db, project_id):
+    return db.scalars(select(Entity).join(ShortlistEntry, ShortlistEntry.entity_id == Entity.id)
+                      .where(ShortlistEntry.project_id == project_id, Entity.published.is_(True))
+                      .order_by(Entity.name, Entity.id)).all()
+
+
+@router.get("/projects")
+def projects(request: Request, id: str = ""):
+    account = require_account(request)
+    with Session() as db:
+        if not id:
+            rows = db.scalars(select(Project).where(Project.owner_id == account.id).order_by(Project.name))
+            return [{"id": row.id, "name": row.name} for row in rows]
+        project = owned_project(db, account.id, id)
+        items = shortlist(db, id)
+        invitations = db.execute(select(Invitation, Entity.name).join(Entity, Entity.id == Invitation.entity_id)
+                                 .where(Invitation.project_id == id).order_by(Entity.name))
+        return {"id": project.id, "name": project.name,
+                "items": [{"id": item.id, "name": item.name, "kind": item.kind} for item in items],
+                "invitations": [dict(id=item.id, recipient=name, subject=item.subject,
+                                     message=item.message, status=item.status) for item, name in invitations]}
+
+
+@router.post("/projects")
+async def change_project(request: Request):
+    account, form = await authorized_form(request)
+    return await run_in_threadpool(apply_change, account.id, form)
+
+
+def apply_change(owner_id, form):
+    action = str(form.get("operation", ""))
+    with Session.begin() as db:
+        if action == "create":
+            name = str(form.get("name", "")).strip()
+            if not 2 <= len(name) <= 120:
+                return redirect("/projects?error=name")
+            project = Project(id=str(uuid4()), owner_id=owner_id, name=name)
+            db.add(project)
+            return redirect(f"/projects?id={project.id}")
+
+        project = owned_project(db, owner_id, str(form.get("project_id", "")))
+        target = f"/projects?id={project.id}"
+        entity_id = str(form.get("entity_id", ""))
+        if action == "shortlist":
+            entity = db.scalar(select(Entity.id).where(Entity.id == entity_id, Entity.published.is_(True)))
+            if not entity:
+                return redirect(target + "&error=entity")
+            db.execute(insert(ShortlistEntry).values(project_id=project.id, entity_id=entity)
+                       .on_conflict_do_nothing())
+        elif action == "invite":
+            person = db.scalar(select(Entity).join(ShortlistEntry, ShortlistEntry.entity_id == Entity.id)
+                               .where(ShortlistEntry.project_id == project.id, Entity.id == entity_id,
+                                      Entity.kind == "person", Entity.published.is_(True)))
+            if not person:
+                return redirect(target + "&error=entity")
+            subject = str(form.get("subject", "")).strip()
+            message = str(form.get("message", "")).strip()
+            if not 2 <= len(subject) <= 160 or not 2 <= len(message) <= 2500:
+                return redirect(target + "&error=draft")
+            db.execute(insert(Invitation).values(
+                id=str(uuid4()), project_id=project.id, entity_id=person.id,
+                subject=subject, message=message, status="draft",
+            ).on_conflict_do_nothing(index_elements=[Invitation.project_id, Invitation.entity_id]))
+        elif action == "status":
+            status = str(form.get("status", ""))
+            invite = db.scalar(select(Invitation).where(
+                Invitation.id == str(form.get("invitation_id", "")), Invitation.project_id == project.id))
+            if not invite or status not in STATUSES:
+                return redirect(target + "&error=status")
+            invite.status = status
+        else:
+            raise HTTPException(400, "Unknown project operation.")
+        return redirect(target)
+
+
+def spreadsheet_value(value):
+    text = str(value or "")
+    return "'" + text if text.lstrip().startswith(("=", "+", "-", "@")) or text.startswith(("\t", "\r", "\n")) else text
+
+
+@router.get("/project-export")
+def project_export(request: Request, id: str = ""):
+    account = require_account(request)
+    requested = request.query_params.getlist("column")
+    fields = [field for field in EXPORT_FIELDS if not requested or field in requested]
+    if not fields:
+        raise HTTPException(400, "Select a valid export column.")
+    output = StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(fields)
+    with Session() as db:
+        project = owned_project(db, account.id, id)
+        items = shortlist(db, project.id)
+        source_map = {}
+        if "sources" in fields and items:
+            links = db.execute(select(Claim.entity_id, Source.url)
+                               .join(Source, Source.id == Claim.source_id)
+                               .where(Claim.entity_id.in_([item.id for item in items]), Claim.status == "source_checked")
+                               .order_by(Source.url))
+            for entity_id, url in links:
+                source_map.setdefault(entity_id, set()).add(url)
+        for item in items:
+            writer.writerow([spreadsheet_value(", ".join(sorted(source_map.get(item.id, set())))
+                             if field == "sources" else getattr(item, field)) for field in fields])
+    return Response(output.getvalue(), media_type="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="node0-shortlist.csv"', "Cache-Control": "no-store"})

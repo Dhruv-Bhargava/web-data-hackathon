@@ -32,6 +32,7 @@ export default async function Home({ searchParams }: {
           <section className="workspace" aria-labelledby="workspace-title">
             <div className="section-heading">
               <h2 id="workspace-title">Your workspace</h2>
+              <Link href="/projects">Open projects</Link>
               <p>{roles.find(([key]) => key === account.role)?.[1]} · {account.portal === "founder" ? "Founder claims" : account.portal === "student" ? "Student account" : "General account"}</p>
             </div>
             <div className="account-actions">

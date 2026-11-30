@@ -2,8 +2,8 @@ import { cookies } from "next/headers";
 
 const sessionCookie = "node0_session";
 const allowedActions: Record<string, string[]> = {
-  GET: ["start", "callback"],
-  POST: ["sign-out", "ecosystems", "claims", "research"],
+  GET: ["start", "callback", "project-export"],
+  POST: ["sign-out", "ecosystems", "claims", "research", "projects"],
 };
 
 type Account = {
@@ -80,7 +80,7 @@ export async function forwardAccountRequest(request: Request, action: string) {
       redirect: "manual", signal: AbortSignal.timeout(15000),
     });
     const responseHeaders = new Headers({ "Cache-Control": "no-store" });
-    for (const name of ["Location", "Content-Type"]) {
+    for (const name of ["Location", "Content-Type", "Content-Disposition"]) {
       const value = upstream.headers.get(name);
       if (value) responseHeaders.set(name, value);
     }

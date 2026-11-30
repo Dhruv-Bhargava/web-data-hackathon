@@ -186,3 +186,7 @@ textarea { resize: vertical; }
 .research-items { display: grid; gap: .75rem; overflow-wrap: anywhere; }
 .research-items p { margin-block: .3rem; }
 @media (max-width: 370px) { .site-header nav { gap: .4rem; font-size: .85rem; } .header-inner .wordmark { font-size: 1.1rem; } }
+
+.project-fields { display: grid; gap: .75rem; }
+.invitation-message { white-space: pre-wrap; }
+.compare-grid { display: grid; gap: .85rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
