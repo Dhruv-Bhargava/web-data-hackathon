@@ -1,19 +1,37 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import "@fontsource-variable/outfit";
 import "./styles.css";
 
 export const metadata: Metadata = {
-  title: "NODE0 | Jaipur startup directory",
-  description: "Discover people, startups and organisations in Jaipur.",
+  title: { default: "NODE0 | Jaipur’s startup ecosystem", template: "%s | NODE0" },
+  description: "Discover Jaipur’s startups, founders, investors, events and organisations. Explore profiles with published sources.",
+  icons: { icon: "/brand/node0-mark.svg" },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body>
-        <header><Link href="/">NODE0</Link><nav aria-label="Main navigation"><Link href="/discover">Discover</Link><Link href="/onboarding">Get started</Link></nav></header>
+        <a className="skip-link" href="#main-content">Skip to content</a>
+        <header className="site-header">
+          <div className="shell header-inner">
+            <Link className="wordmark" href="/">
+              <Image src="/brand/node0-mark.svg" alt="" width={34} height={34} />
+              NODE0
+            </Link>
+            <nav aria-label="Main navigation">
+              <Link href="/discover">Discover</Link>
+              <Link className="nav-account" href="/onboarding">Get started <span aria-hidden="true">↗</span></Link>
+            </nav>
+          </div>
+        </header>
         {children}
+        <footer className="site-footer">
+          <div className="shell footer-inner"><Link className="wordmark" href="/">NODE0</Link><span>Jaipur’s startup directory</span></div>
+        </footer>
       </body>
     </html>
   );

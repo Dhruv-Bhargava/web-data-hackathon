@@ -5,6 +5,7 @@ NODE0 helps Jaipur startup ecosystem participants discover people and organisati
 - [One-day release plan](docs/one-day-release-plan.md)
 - [Hackathon scope and acceptance criteria](docs/mvp.md)
 - [Architecture and data model](docs/architecture.md)
+- [Brand kit](docs/brand-kit.md)
 - [Legacy workbook mapping](docs/legacy-import.md)
 
 ## Local development

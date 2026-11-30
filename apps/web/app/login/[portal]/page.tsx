@@ -24,7 +24,7 @@ export default async function Portal({
   const status = await accountStatus();
   const signIn = new URLSearchParams({ role: intent.role, goals: intent.goals.join(",") });
   return (
-    <main className="account-page">
+    <main id="main-content" className="account-page">
       <h1>{title}</h1>
       <p>{description}</p>
       <h2>What you came to do</h2>
@@ -34,7 +34,7 @@ export default async function Portal({
       </ul>
       {status.configured && status.origin ? (
         <a className="action-link" href={`${status.origin}/account-api/start?${signIn}`}>Sign in securely</a>
-      ) : <p role="status">Sign-in is unavailable right now. You can still browse the directory.</p>}
+      ) : <p className="notice" role="status">Sign-in is unavailable right now. You can still browse the directory.</p>}
       <p><Link href={`/onboarding?edit=1&${intentQuery(intent)}`}>Change answers</Link></p>
     </main>
   );

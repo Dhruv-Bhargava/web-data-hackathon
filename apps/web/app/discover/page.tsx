@@ -37,56 +37,58 @@ export default async function Discover({
   }
 
   return (
-    <main>
+    <main id="main-content" className="directory-page">
       <h1>Discover Jaipur</h1>
       <p className="intro">Explore startups, founders, investors and organisations. Open a profile to see its sources.</p>
-      <form action="/discover">
-        <label>
-          Search
-          <input type="search" name="q" defaultValue={q} maxLength={120} placeholder="Try incubation or software" />
-        </label>
-        <label>
-          Category
-          <select name="kind" defaultValue={kind}>
-            {categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </label>
-        <label>
-          Location
-          <input name="location" defaultValue={location} maxLength={100} placeholder="Jaipur" />
-        </label>
-        <label>
-          Sector
-          <input name="sector" defaultValue={sector} maxLength={100} placeholder="SaaS" />
-        </label>
-        <button type="submit">Search</button>
-      </form>
-      {results === null ? (
-        <p role="status">The directory is temporarily unavailable. Try searching again in a moment.</p>
-      ) : (
-        <section aria-label="Search results">
-          <p>{results.total === 1 ? "1 result" : `${results.total} results`}</p>
-          {results.items.length === 0 ? (
-            <p>{results.total ? "There are no results on this page." : "Try another keyword or category."}</p>
-          ) : (
-            <ul>
-              {results.items.map((entity) => (
-                <li key={entity.id}>
-                  <small>{entity.kind} &middot; {entity.location} &middot; {entity.sector}</small>
-                  <h2><Link href={`/entities/${entity.id}`}>{entity.name}</Link></h2>
-                  <p>{entity.summary}</p>
-                </li>
-              ))}
-            </ul>
-          )}
-          {(page > 1 || results.offset + results.limit < results.total) && (
-            <nav aria-label="Results pages" className="pagination">
-              {page > 1 && <Link href={pageHref(page - 1)}>Previous page</Link>}
-              {results.offset + results.limit < results.total && <Link href={pageHref(page + 1)}>Next page</Link>}
-            </nav>
-          )}
-        </section>
-      )}
+      <div className="directory-layout">
+        <form action="/discover" className="directory-filter" aria-label="Filter directory">
+          <label>
+            Search
+            <input type="search" name="q" defaultValue={q} maxLength={120} placeholder="Try incubation or software" />
+          </label>
+          <label>
+            Category
+            <select name="kind" defaultValue={kind}>
+              {categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+          <label>
+            Location
+            <input name="location" defaultValue={location} maxLength={100} placeholder="Jaipur" />
+          </label>
+          <label>
+            Sector
+            <input name="sector" defaultValue={sector} maxLength={100} placeholder="SaaS" />
+          </label>
+          <button type="submit">Search</button>
+        </form>
+        {results === null ? (
+          <p className="empty" role="status">The directory is temporarily unavailable. Try searching again in a moment.</p>
+        ) : (
+          <section aria-label="Search results">
+            <p className="directory-count">{results.total === 1 ? "1 result" : `${results.total} results`}</p>
+            {results.items.length === 0 ? (
+              <p className="empty">{results.total ? "There are no results on this page." : "Try another keyword or category."}</p>
+            ) : (
+              <ul className="directory-list">
+                {results.items.map((entity) => (
+                  <li key={entity.id}>
+                    <small>{entity.kind} &middot; {entity.location}{entity.sector && <> / {entity.sector}</>}</small>
+                    <h2><Link href={`/entities/${entity.id}`}>{entity.name}</Link></h2>
+                    <p>{entity.summary}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {(page > 1 || results.offset + results.limit < results.total) && (
+              <nav aria-label="Results pages" className="pagination">
+                {page > 1 && <Link href={pageHref(page - 1)}>Previous page</Link>}
+                {results.offset + results.limit < results.total && <Link href={pageHref(page + 1)}>Next page</Link>}
+              </nav>
+            )}
+          </section>
+        )}
+      </div>
     </main>
   );
 }

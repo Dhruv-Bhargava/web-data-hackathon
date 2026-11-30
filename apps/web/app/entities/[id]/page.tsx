@@ -12,12 +12,12 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
   const response = await directoryRequest(`/api/v1/entities/${encodeURIComponent(id)}`);
   if (response?.status === 404) notFound();
   if (!response?.ok) {
-    return <main><Link href="/discover">Back to discovery</Link><p role="status">This profile is temporarily unavailable.</p></main>;
+    return <main id="main-content" className="profile-page"><Link href="/discover">Back to discovery</Link><p className="notice" role="status">This profile is temporarily unavailable.</p></main>;
   }
 
   const entity: Profile = await response.json();
   return (
-    <main>
+    <main id="main-content" className="profile-page">
       <Link href="/discover">Back to discovery</Link>
       <h1>{entity.name}</h1>
       <p>{entity.location} &middot; {entity.sector}{entity.roles.length > 0 && ` · ${entity.roles.join(", ")}`}</p>
@@ -25,7 +25,7 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
       <section aria-labelledby="evidence-heading">
         <h2 id="evidence-heading">Source evidence</h2>
         {entity.evidence.length ? (
-          <ul>
+          <ul className="evidence-list">
             {entity.evidence.map((item) => (
               <li key={`${item.field}:${item.url}`}>
                 <p>{item.value}</p>
