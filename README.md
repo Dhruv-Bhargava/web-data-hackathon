@@ -58,3 +58,5 @@ In the root .env, set OIDC_ISSUER_URL to the provider's exact HTTPS issuer, OIDC
 Onboarding uses the three roles and seven purposes. When several purposes are selected, listing a company takes priority and opens the founder claim portal. Alumni discovery otherwise selects student login. Other selections use general login. An Organize an Event selection sends a signed-in student or general user to ecosystem creation. Those users can also create ecosystems from Home. Without organization or company-claim tasks, sign-in opens the matching directory category or Home.
 
 The student portal is selected by interest in alumni discovery. Founder claims are evidence submissions with pending review status. The public directory is available to guests. Sign-in requires a configured OIDC provider.
+
+Use OPENROUTER_API_KEY and SCRAPINGDOG_API_KEY for the planned research integrations. The template sets the OpenRouter base URL and derives AI_API_KEY from OPENROUTER_API_KEY. Leave AI_MODEL blank until you choose a model. The Google and GitHub client variables are reserved for direct login adapters. The current sign-in flow reads the OIDC variables above.
