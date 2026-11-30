@@ -42,9 +42,25 @@ export default async function Discover({
 
   return (
     <main id="main-content" className="directory-page">
-      <h1>Discover Jaipur</h1>
-      <p className="intro">Explore startups, founders, investors and organisations. Open a profile to see its sources.</p>
-      <p className="intro"><Link href="/compare">Compare startups</Link> · <Link href="/entities/jaipur-startup-ecosystem">Jaipur ecosystem</Link></p>
+      <header className="directory-heading">
+        <div>
+          <p className="eyebrow"><span className="status-dot" /> Jaipur, Rajasthan</p>
+          <h1>Discover Jaipur</h1>
+          <p className="intro">Find people, companies and opportunities. Open a profile to check its sources.</p>
+        </div>
+        <div className="form-actions">
+          <Link className="action-link button-secondary" href="/compare">Compare startups</Link>
+          <Link href="/entities/jaipur-startup-ecosystem">Jaipur ecosystem ↗</Link>
+        </div>
+      </header>
+      <nav className="account-actions intro" aria-label="Directory categories">
+        {categories.map(([value, label]) => (
+          <Link key={value} aria-current={kind === value ? "page" : undefined}
+            href={`/discover?${new URLSearchParams({ q, location, sector, kind: value })}`}>
+            {value ? label : "All"}
+          </Link>
+        ))}
+      </nav>
       {kind === "event" && <nav className="account-actions intro" aria-label="Event dates">
         {([["active", "Ongoing and upcoming"], ["all", "All events"]] as const).map(([value, label]) => (
           <Link key={value} aria-current={timing === value ? "page" : undefined}
@@ -53,6 +69,8 @@ export default async function Discover({
       </nav>}
       <div className="directory-layout">
         <form action="/discover" className="directory-filter" aria-label="Filter directory">
+          <h2>Filters</h2>
+          {kind === "event" && <input type="hidden" name="timing" value={timing} />}
           <label>
             Search
             <Input type="search" name="q" defaultValue={q} maxLength={120} placeholder="Try incubation or software" />
@@ -71,7 +89,8 @@ export default async function Discover({
             Sector
             <Input name="sector" defaultValue={sector} maxLength={100} placeholder="SaaS" />
           </label>
-          <Button type="submit">Search</Button>
+          <Button type="submit">Apply filters</Button>
+          {(q || kind || location || sector) && <Link href="/discover">Clear filters</Link>}
         </form>
         {results === null ? (
           <Notice tone="error">The directory is temporarily unavailable. Try again shortly.</Notice>
@@ -79,7 +98,7 @@ export default async function Discover({
           <section aria-label="Search results">
             <p className="directory-count">{results.total === 1 ? "1 result" : `${results.total} results`}</p>
             {results.items.length === 0 ? (
-              <p className="empty">{results.total ? "There are no results on this page." : "Try another keyword or category."}</p>
+              <div className="empty"><h2>No results here</h2><p>{results.total ? "There are no results on this page." : "Try a broader keyword or choose another category."}</p><Link href={results.total ? pageHref(1) : "/discover"}>{results.total ? "Back to first page" : "Clear filters"}</Link></div>
             ) : (
               <ul className="directory-list">
                 {results.items.map((entity) => (

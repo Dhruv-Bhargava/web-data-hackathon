@@ -9,9 +9,12 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 
 const destinations = [
-  ["startup", "Startups", "Explore companies building in Jaipur.", "organisation", "Organisations"],
-  ["person", "People", "Find founders and others working in the ecosystem.", "alumnus", "College alumni"],
-  ["investor", "Investors", "Find investment organisations in the directory.", "event", "Events"],
+  ["startup", "Startups", "Explore companies building in Jaipur."],
+  ["person", "People", "Find founders, mentors and potential judges."],
+  ["investor", "Investors", "Find investment organisations."],
+  ["event", "Events", "See what's happening across the city."],
+  ["alumnus", "Alumni", "Discover alumni in the ecosystem."],
+  ["organisation", "Organisations", "Explore institutions and ecosystem partners."],
 ] as const;
 
 const workflows = [
@@ -36,6 +39,10 @@ export default async function Home({ searchParams }: {
           <div className="hero-copy">
             <h1 id="home-title">Meet Jaipur’s<br className="hero-break" /> startup ecosystem.</h1>
             <p>Find startups, founders, and investors in one directory. Follow published sources from discovery to decision.</p>
+            <form action="/discover" className="landing-search" role="search" aria-label="Search the directory">
+              <Input type="search" name="q" aria-label="Company, founder, or sector" placeholder="Company, founder, or sector" maxLength={120} required />
+              <Button type="submit"><Search size={16} aria-hidden="true" /> Search</Button>
+            </form>
             <div className="landing-actions">
               <Link className="action-link hero-action" href="/discover">Explore the directory <ArrowUpRight size={16} aria-hidden="true" /></Link>
               {!account && <Link className="action-link landing-hero-secondary" href="/login?mode=register">Create an account</Link>}
@@ -76,10 +83,6 @@ export default async function Home({ searchParams }: {
             <h2 id="preview-title">Look up a company or founder</h2>
             {preview && <p>{preview.total.toLocaleString("en-IN")} startup profiles in the directory</p>}
           </div>
-          <form action="/discover" className="landing-search" role="search" aria-label="Search the directory">
-            <Input type="search" name="q" aria-label="Company, founder, or sector" placeholder="Company, founder, or sector" maxLength={120} required />
-            <Button type="submit"><Search size={16} aria-hidden="true" /> Search</Button>
-          </form>
           {!!preview?.items.length && <ul className="landing-records" aria-label="Startup profiles">
             {preview.items.map((item) => <li key={item.id}>
               <Link href={`/entities/${item.id}`}>
@@ -96,20 +99,14 @@ export default async function Home({ searchParams }: {
             <h2 id="browse-title">Browse by interest</h2>
             <p>Start with a category. Open any profile to see its published sources.</p>
           </div>
-          <div className="browse-groups">
-            {destinations.map(([kind, title, description, secondKind, secondTitle], index) => (
-              <details key={kind} open={index === 0}>
-                <summary>{title} <span aria-hidden="true">+</span></summary>
-                <div>
-                  <p>{description}</p>
-                  <div className="account-actions">
-                    <Link href={`/discover?kind=${kind}`}>Browse {title.toLowerCase()} ↗</Link>
-                    <Link href={`/discover?kind=${secondKind}`}>{secondTitle} ↗</Link>
-                  </div>
-                </div>
-              </details>
+          <ul className="landing-records">
+            {destinations.map(([kind, title, description]) => (
+              <li key={kind}><Link href={`/discover?kind=${kind}`}>
+                <strong>{title}</strong><span>{description}</span>
+                <ArrowUpRight size={18} aria-hidden="true" />
+              </Link></li>
             ))}
-          </div>
+          </ul>
         </section>
         <section className="landing-workflow" aria-labelledby="workflow-title">
           <div className="section-heading"><h2 id="workflow-title">From a question to a shortlist</h2></div>
