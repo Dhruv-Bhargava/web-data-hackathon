@@ -5,6 +5,7 @@ export type Entity = {
   location: string;
   sector: string;
   summary: string;
+  source_count?: number;
   event_starts_on?: string | null;
   event_ends_on?: string | null;
 };

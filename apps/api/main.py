@@ -18,6 +18,7 @@ from models import Claim, EnrichmentSnapshot, Entity, Relationship, Role, Source
 
 class DiscoveryKind(StrEnum):
     person = "person"
+    founder = "founder"
     startup = "startup"
     investor = "investor"
     organisation = "organisation"
@@ -36,6 +37,7 @@ class DirectoryEntry(BaseModel):
     summary: str
     event_starts_on: date | None = None
     event_ends_on: date | None = None
+    source_count: int = 0
 
 
 class EntityList(BaseModel):
@@ -82,6 +84,8 @@ app.include_router(password_router)
 app.include_router(research_router)
 app.include_router(projects_router)
 
+FOUNDING_RELATIONSHIPS = ("founder_of", "cofounder_of", "cofounder_cto_of", "founded")
+
 
 @app.get("/health")
 def health() -> dict[str, str]:
@@ -105,11 +109,20 @@ def list_entities(
     timing: Literal["all", "active"] = "all",
     location: str = Query(default="", max_length=100),
     sector: str = Query(default="", max_length=100),
+    sources: Literal["any", "checked"] = "any",
+    contact: bool = False,
+    sort: Literal["name", "name_desc", "sources"] = "name",
     limit: int = Query(default=24, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ) -> EntityList:
     filters = [Entity.published.is_(True)]
-    if kind in (DiscoveryKind.investor, DiscoveryKind.alumnus):
+    checked = select(Claim).where(Claim.entity_id == Entity.id, Claim.status == "source_checked")
+    source_count = checked.with_only_columns(func.count(func.distinct(Claim.source_id))).scalar_subquery()
+    if sources == "checked":
+        filters.append(checked.exists())
+    if contact:
+        filters.append(checked.where(Claim.field == "professional_contact").exists())
+    if kind in (DiscoveryKind.investor, DiscoveryKind.alumnus, DiscoveryKind.founder):
         filters.append(select(Role.entity_id).where(Role.entity_id == Entity.id, Role.role == kind).exists())
     elif kind:
         filters.append(Entity.kind == kind)
@@ -131,14 +144,16 @@ def list_entities(
 
     with Session() as session:
         total = session.scalar(select(func.count()).select_from(Entity).where(*filters))
-        entities = session.scalars(
-            select(Entity).where(*filters).order_by(Entity.name, Entity.id).offset(offset).limit(limit)
+        order = Entity.name.desc() if sort == "name_desc" else Entity.name
+        ordering = (source_count.desc(), order, Entity.id) if sort == "sources" else (order, Entity.id)
+        entities = session.execute(
+            select(Entity, source_count).where(*filters).order_by(*ordering).offset(offset).limit(limit)
         )
         return EntityList(
             total=total,
             limit=limit,
             offset=offset,
-            items=[DirectoryEntry.model_validate(entity) for entity in entities],
+            items=[DirectoryEntry.model_validate(entity).model_copy(update={"source_count": count}) for entity, count in entities],
         )
 
 
@@ -156,10 +171,12 @@ def entity_profile(entity_id: str) -> Profile:
             .order_by(Claim.field, Source.url)
         )
         founders = db_founders(session, entity_id)
+        claims = [Evidence.model_validate(row._mapping) for row in evidence]
         return Profile(
-            **DirectoryEntry.model_validate(entity).model_dump(),
+            **DirectoryEntry.model_validate(entity).model_dump(exclude={"source_count"}),
+            source_count=len({claim.url for claim in claims}),
             roles=list(roles),
-            evidence=[Evidence.model_validate(row._mapping) for row in evidence],
+            evidence=claims,
             founders=founders,
             related=related_profiles(session, entity_id),
             social_profiles=official_social_profiles(session, entity_id),
@@ -171,8 +188,8 @@ def db_founders(session, entity_id):
         select(Entity.id, Entity.name, Relationship.kind)
         .join(Relationship, Relationship.origin_id == Entity.id)
         .where(Relationship.target_id == entity_id, Entity.published.is_(True),
-               Relationship.kind.in_(("founder_of", "cofounder_cto_of", "founded")))
-        .order_by(Entity.name)
+               Relationship.kind.in_(FOUNDING_RELATIONSHIPS))
+        .order_by(Entity.name, Relationship.kind)
     )
     return [RelatedProfile(id=id, name=name, relationship=kind) for id, name, kind in rows]
 

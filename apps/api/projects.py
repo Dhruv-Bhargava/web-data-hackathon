@@ -51,7 +51,7 @@ def projects(request: Request, id: str = ""):
 
 @router.post("/projects")
 async def change_project(request: Request):
-    account, form = await authorized_form(request)
+    account, form = await authorized_form(request, max_fields=24)
     return await run_in_threadpool(apply_change, account.id, form)
 
 
@@ -70,11 +70,15 @@ def apply_change(owner_id, form):
         target = f"/projects?id={project.id}"
         entity_id = str(form.get("entity_id", ""))
         if action == "shortlist":
-            entity = db.scalar(select(Entity.id).where(Entity.id == entity_id, Entity.published.is_(True)))
-            if not entity:
+            entity_ids = set(form.getlist("entity_id"))
+            if not entity_ids or len(entity_ids) > 20:
                 return redirect(target + "&error=entity")
-            db.execute(insert(ShortlistEntry).values(project_id=project.id, entity_id=entity)
-                       .on_conflict_do_nothing())
+            published = set(db.scalars(select(Entity.id).where(Entity.id.in_(entity_ids), Entity.published.is_(True))))
+            if published != entity_ids:
+                return redirect(target + "&error=entity")
+            db.execute(insert(ShortlistEntry).values([
+                {"project_id": project.id, "entity_id": id} for id in sorted(published)
+            ]).on_conflict_do_nothing())
         elif action == "invite":
             person = db.scalar(select(Entity).join(ShortlistEntry, ShortlistEntry.entity_id == Entity.id)
                                .where(ShortlistEntry.project_id == project.id, Entity.id == entity_id,

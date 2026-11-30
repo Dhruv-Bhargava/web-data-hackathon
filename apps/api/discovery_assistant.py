@@ -10,6 +10,11 @@ MODES = {
     "investors": "Find potential investors",
     "partners": "Find business partners",
     "founders": "Find founders",
+    "events": "Find events",
+    "hiring": "Find hiring signals",
+    "locations": "Find physical locations",
+    "trends": "Explore search trends",
+    "leads": "Find additional web leads",
 }
 STOP_WORDS = set("find potential startups startup investor investors seeking businesses business partners partner company companies founders founder jaipur looking would could should about help need want with from that this into for and the are who can based".split())
 ALIASES = {
@@ -25,12 +30,16 @@ def discovery_mode(question):
     prefix, separator, rest = question.partition(": ")
     if separator and prefix in MODES.values():
         return next(key for key, label in MODES.items() if label == prefix), rest
+    if re.search(r"\b(hiring|jobs?|vacanc(?:y|ies)|careers)\b", question, re.I):
+        return "hiring", question
     if re.search(r"\b(investors?|fundraise|venture capital)\b", question, re.I):
         return "investors", question
     if re.search(r"\b(partners?|collaborat\w*)\b", question, re.I):
         return "partners", question
     if re.search(r"\b(founders?|judges?|alumni)\b", question, re.I):
         return "founders", question
+    if re.search(r"\b(events?|meetups?|conference|hackathons?)\b", question, re.I):
+        return "events", question
     return "startups", question
 
 
@@ -47,6 +56,8 @@ def directory_candidates(question):
         query = query.where(select(Role.entity_id).where(Role.entity_id == Entity.id, Role.role == "investor").exists())
     elif mode == "founders":
         query = query.where(select(Role.entity_id).where(Role.entity_id == Entity.id, Role.role == "founder").exists())
+    elif mode == "events":
+        query = query.where(Entity.kind == "event")
     else:
         query = query.where(Entity.kind.in_(("startup",) if mode == "startups" else ("startup", "organisation")))
     grouped = {}

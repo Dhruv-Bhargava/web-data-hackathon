@@ -16,7 +16,8 @@ def get(path, expected, absent=None):
 
 
 get("/healthz", '"ready"')
-get("/", "Meet Jaipur")
+get("/", "Find your place in")
+get("/discover?q=Hackingly", "Hackingly")
 get("/discover?kind=alumnus&q=Manipal", "Sameer Kumar Mishra")
 get("/discover?kind=event&timing=all", "Journey from Engineering to Business")
 get("/compare?left=saas-dekho&right=funedulearn", "SaaS Dekho")
@@ -26,7 +27,7 @@ get("/entities/scrapingdog", "Darshan Khandelwal")
 get("/entities/darshan-khandelwal", "Search data extraction")
 get("/entities/jaipur-startup-ecosystem", "Explore the ecosystem")
 get("/projects", "Sign in to keep private shortlists")
-get("/research", "Sign in to run a research job")
+get("/research", "Sign in to run research")
 
 try:
     urlopen(Request(

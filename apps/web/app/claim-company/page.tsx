@@ -8,7 +8,7 @@ export default async function ClaimCompany({ searchParams }: {
   const account = await getAccount();
   if (!account) redirect("/onboarding?edit=1&goal=list");
   if (account.portal !== "founder") redirect("/onboarding?role=founder&goal=list");
-  const { error, submitted } = await searchParams;
+  const { error, submitted, company } = await searchParams;
   return (
     <main id="main-content" className="account-page">
       <h1>Claim your company</h1>
@@ -17,7 +17,8 @@ export default async function ClaimCompany({ searchParams }: {
       {submitted === "1" && account.claims.length > 0 && <p className="notice" role="status">Your claim is pending review.</p>}
       <form className="account-form" method="post" action="/account-api/claims">
         <input type="hidden" name="csrf" value={account.csrf} />
-        <label>Company name <input name="company" required minLength={2} maxLength={120} autoComplete="organization" /></label>
+        <label>Company name <input name="company" required minLength={2} maxLength={120} autoComplete="organization"
+          defaultValue={typeof company === "string" ? company.slice(0, 120) : undefined} /></label>
         <label>Public evidence link <input name="evidence_url" type="url" required maxLength={1800} placeholder="https://" /></label>
         <button type="submit">Submit claim</button>
       </form>

@@ -1,107 +1,166 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowLeft, ArrowUpRight, Building2, MapPin, UserRound } from "lucide-react";
+import { accountData, getAccount } from "../../account";
 import { directoryRequest, type Entity } from "../../directory";
+import { Button } from "../../ui/button";
 
+type Relationship = { id: string; name: string; relationship: string };
+type Evidence = { field: string; value: string; status: string; url: string; title: string; checked_on: string | null };
 type Profile = Entity & {
   roles: string[];
-  related: { id: string; name: string; relationship: string }[];
-  founders: { id: string; name: string; relationship: string }[];
+  related: Relationship[];
+  founders: Relationship[];
   social_profiles: { channel: string; url: string; title: string; excerpt: string; fetched_at: string }[];
-  evidence: { field: string; value: string; url: string; title: string; checked_on: string | null }[];
+  evidence: Evidence[];
 };
+
+const labels: Record<string, string> = {
+  product: "Products and services", customers: "Customers", milestone: "Company milestone",
+  experience: "Professional background", expertise: "Areas of work", stage: "Investment stage",
+  investment_focus: "Investment focus", investor_type: "Investor type", focus: "Ecosystem focus",
+  support: "Support and programmes", founded_on: "Founded", funding: "Funding",
+  business_model: "Business model", affiliation: "Affiliation", website: "Website",
+  designation: "Designation", education: "Education", achievement: "Achievement",
+  hiring: "Hiring", partnership: "Partnership", summary: "Overview", professional_contact: "Professional contact",
+};
+
+const relationshipLabels: Record<string, string> = {
+  founder_of: "Founder", founded: "Founder", cofounder_of: "Co-founder", cofounder_cto_of: "CTO and co-founder",
+  directory_listing: "Directory listing", documented_event: "Documented event",
+};
+
+function relationshipLabel(value: string) {
+  return relationshipLabels[value] ?? value.replaceAll("_", " ");
+}
+
+function ProfileLinks({ items }: { items: Relationship[] }) {
+  return <ul className="profile-relations">{items.map((item) => <li key={item.id + item.relationship}>
+    <Link href={`/entities/${item.id}`}>{item.name} <ArrowUpRight size={15} aria-hidden="true" /></Link>
+    <p>{relationshipLabel(item.relationship)}</p>
+  </li>)}</ul>;
+}
 
 export default async function EntityProfile({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const response = await directoryRequest(`/api/v1/entities/${encodeURIComponent(id)}`);
+  const [response, account] = await Promise.all([
+    directoryRequest(`/api/v1/entities/${encodeURIComponent(id)}`), getAccount().catch(() => null),
+  ]);
   if (response?.status === 404) notFound();
-  if (!response?.ok) {
-    return <main id="main-content" className="profile-page"><Link href="/discover">Back to discovery</Link><p className="notice" role="status">This profile is temporarily unavailable.</p></main>;
-  }
+  if (!response?.ok) return <main id="main-content" className="profile-page"><Link href="/discover">Back to discovery</Link><p className="notice" role="status">This profile is temporarily unavailable.</p></main>;
 
   const entity: Profile = await response.json();
-  const labels: Record<string, string> = {
-    product: "Products and services", customers: "Customers", milestone: "Company milestone",
-    experience: "Professional background", expertise: "Areas of work", stage: "Investment stage",
-    investment_focus: "Investment focus", investor_type: "Investor type", focus: "Ecosystem focus",
-    support: "Support and programmes", founded_on: "Founded", funding: "Funding",
-    business_model: "Business model", affiliation: "Affiliation",
-  };
-  const facts = entity.evidence.filter((item) => Object.hasOwn(labels, item.field));
-  const unknownFields = entity.kind === "startup"
-    ? [["founded_on", "Founded"], ["funding", "Funding"], ["business_model", "Business model"]]
-    : entity.kind === "person"
-      ? [["affiliation", "Affiliation"], ["expertise", "Areas of work"]]
-      : [];
-  const missing = unknownFields.filter(([field]) => !facts.some((fact) => fact.field === field)
-    && !(field === "affiliation" && entity.related.length));
-  const overview = entity.roles.includes("ecosystem") ? "About this ecosystem"
-    : entity.kind === "startup" ? "Company overview"
-    : entity.kind === "person" ? "Professional overview" : "Overview";
+  const projects = account ? await accountData<{ id: string; name: string }[]>("projects").catch(() => null) : null;
+  const startup = entity.kind === "startup";
+  const person = entity.kind === "person";
+  const founder = person && entity.roles.includes("founder");
+  const relatedHeading = entity.roles.includes("ecosystem") ? "Explore the ecosystem" : person ? "Companies and affiliations" : "Related profiles";
+  const groups = startup ? [
+    ["company-details", "Company details", ["founded_on", "business_model", "website"]],
+    ["products", "Products and customers", ["product", "customers"]],
+    ["funding", "Funding", ["funding"]],
+    ["growth", "Growth signals", ["milestone", "hiring", "partnership"]],
+  ] as const : person ? [
+    ["experience", "Experience and expertise", ["designation", "experience", "expertise", "achievement"]],
+    ["education", "Education", ["education"]],
+  ] as const : [
+    ["details", "Details", ["focus", "support", "stage", "investment_focus", "investor_type"]],
+  ] as const;
+  const visibleGroups = groups.filter(([, , fields]) => startup || person || entity.evidence.some((item) =>
+    (fields as readonly string[]).includes(item.field)));
+  const sections = [
+    ["overview-heading", "Overview"], ...visibleGroups.map(([id, label]) => [id, label]),
+    ...(startup || entity.founders.length ? [["founders-heading", "Founding team"]] : []),
+    ...(entity.related.length ? [["related-heading", relatedHeading]] : []),
+    ...(entity.kind !== "event" ? [["contact-heading", "Contact"]] : []), ["evidence-heading", "Sources"],
+  ];
+  const foundingCompanies = entity.related.filter((item) => ["founder_of", "founded", "cofounder_of", "cofounder_cto_of"].includes(item.relationship));
+  const factLink = (index: number) => <a className="profile-source-ref" href={`#source-${index + 1}`} aria-label={`See checked source ${index + 1}`}>[{index + 1}]</a>;
+  const contacts = entity.evidence.filter((item) => item.field === "professional_contact");
+  const Icon = person ? UserRound : Building2;
+
   return (
-    <main id="main-content" className="profile-page">
-      <Link href="/discover">Back to discovery</Link>
+    <main id="main-content" className="profile-page profile-dossier">
+      <Link className="profile-back" href={startup ? "/discover?kind=startup" : founder ? "/discover?kind=founder" : "/discover"}><ArrowLeft size={16} aria-hidden="true" /> Back to discovery</Link>
       <header className="profile-heading">
-      <p className="eyebrow">{entity.kind}</p>
-      <h1>{entity.name}</h1>
-      <p>{entity.location} &middot; {entity.sector}{entity.roles.length > 0 && ` · ${entity.roles.join(", ")}`}</p>
-      <a className="action-link button-secondary" href="#evidence-heading">Jump to source evidence ↓</a>
-      </header>
-      <section className="account-form" aria-labelledby="overview-heading">
-        <h2 id="overview-heading">{overview}</h2>
-        <p>{entity.summary}</p>
-        {facts.length > 0 && <dl className="profile-facts">{facts.map((fact) => (
-          <div key={fact.field + fact.url}>
-            <dt>{labels[fact.field]}</dt>
-            <dd>{fact.value} <a href={fact.url}>{fact.title}</a></dd>
+        <div className="profile-identity">
+          <div className="profile-avatar"><Icon size={32} aria-hidden="true" /></div>
+          <div>
+            <p className="eyebrow">{startup ? "Startup" : founder ? "Founder" : person ? "Professional" : entity.kind}</p>
+            <h1>{entity.name}</h1>
+            {!!foundingCompanies.length && <p>{foundingCompanies.map((item) => <Link key={item.id + item.relationship} href={`/entities/${item.id}`}>
+              {relationshipLabel(item.relationship)} · {item.name}
+            </Link>)}</p>}
+            {(entity.location || entity.sector) && <p className="profile-location"><MapPin size={15} aria-hidden="true" />{[entity.location, entity.sector].filter(Boolean).join(" · ")}</p>}
           </div>
-        ))}</dl>}
-        {missing.length > 0 && <p>Still to verify: {missing.map(([, label]) => label).join(", ")}.</p>}
-      </section>
-      {entity.related.length > 0 && <section aria-labelledby="related-heading">
-        <h2 id="related-heading">{entity.roles.includes("ecosystem") ? "Explore the ecosystem" : entity.kind === "person" ? "Companies and affiliations" : "Related profiles"}</h2>
-        <ul className="evidence-list">{entity.related.map((item) => (
-          <li key={item.id + item.relationship}><Link href={`/entities/${item.id}`}>{item.name}</Link></li>
-        ))}</ul>
-      </section>}
-      {entity.event_starts_on && <p><time dateTime={entity.event_starts_on}>{entity.event_starts_on}</time>{entity.event_ends_on && entity.event_ends_on !== entity.event_starts_on && <> to <time dateTime={entity.event_ends_on}>{entity.event_ends_on}</time></>}</p>}
-      {entity.kind !== "event" && <section aria-labelledby="contact-heading">
-        <h2 id="contact-heading">Professional contact</h2>
-        {entity.evidence.some((item) => item.field === "professional_contact")
-          ? <ul className="research-items">{entity.evidence.filter((item) => item.field === "professional_contact").map((item) => (
-            <li key={item.url}>{item.value} · <a href={item.url}>{item.title}</a></li>
-          ))}</ul>
-          : <p>No verified professional contact is available.</p>}
-      </section>}
-      {entity.founders.length > 0 && <section aria-labelledby="founders-heading">
-        <h2 id="founders-heading">Founding team</h2>
-        <ul className="evidence-list">{entity.founders.map((person) => (
-          <li key={person.id}><Link href={`/entities/${person.id}`}>{person.name}</Link>
-            <p>{person.relationship === "cofounder_cto_of" ? "CTO and co-founder" : "Founder"}</p>
-          </li>
-        ))}</ul>
-      </section>}
-      {entity.social_profiles.length > 0 && <section aria-labelledby="social-heading">
-        <h2 id="social-heading">Official social profiles</h2>
-        <ul className="evidence-list">{entity.social_profiles.map((profile) => (
-          <li key={profile.url}><a href={profile.url} rel="noreferrer">{profile.channel === "linkedin" ? "LinkedIn" : profile.channel === "x" ? "X" : "Instagram"}</a>
-          {profile.excerpt && <p>{profile.excerpt}</p>}
-          <p>Retrieved <time dateTime={profile.fetched_at}>{profile.fetched_at.slice(0, 10)}</time></p></li>
-        ))}</ul>
-      </section>}
-      <section aria-labelledby="evidence-heading">
-        <h2 id="evidence-heading">Source evidence</h2>
-        {entity.evidence.length ? (
-          <ul className="evidence-list">
-            {entity.evidence.map((item) => (
-              <li key={`${item.field}:${item.url}`}>
-                <p>{item.value}</p>
+        </div>
+        <div className="profile-actions">
+          <a className="action-link button-secondary" href="#evidence-heading">{entity.source_count ?? new Set(entity.evidence.map((item) => item.url)).size} checked sources</a>
+          {startup && <Button asChild variant="secondary"><Link href={`/compare?${new URLSearchParams({ left: entity.id })}`}>Compare</Link></Button>}
+          {startup && <Link href={account ? `/claim-company?${new URLSearchParams({ company: entity.name })}` : "/onboarding?edit=1&role=founder&goal=list"}>Claim company</Link>}
+        </div>
+        {account && !!projects?.length && <form className="profile-shortlist" method="post" action="/account-api/projects">
+          <input type="hidden" name="csrf" value={account.csrf} /><input type="hidden" name="operation" value="shortlist" />
+          <input type="hidden" name="entity_id" value={entity.id} />
+          <select aria-label="Destination project" name="project_id" required defaultValue="">
+            <option value="" disabled>Choose project</option>
+            {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+          </select>
+          <Button type="submit" variant="secondary">Add to project</Button>
+        </form>}
+        {account && projects?.length === 0 && <Link href="/projects#new-project">Create a project to shortlist this profile</Link>}
+      </header>
+      <nav className="profile-sections" aria-label="Profile sections">
+        {sections.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
+      </nav>
+      <div className="profile-columns">
+        <div className="profile-stack">
+          <section className="profile-panel" aria-labelledby="overview-heading">
+            <h2 id="overview-heading">{startup ? "Company overview" : person ? "Professional overview" : "Overview"}</h2>
+            <p>{entity.summary}</p>
+            {entity.event_starts_on && <p><time dateTime={entity.event_starts_on}>{entity.event_starts_on}</time>{entity.event_ends_on && entity.event_ends_on !== entity.event_starts_on && <> to <time dateTime={entity.event_ends_on}>{entity.event_ends_on}</time></>}</p>}
+          </section>
+          {(startup || entity.founders.length > 0) && <section className="profile-panel" aria-labelledby="founders-heading">
+            <h2 id="founders-heading">Founding team</h2>
+            {entity.founders.length ? <ProfileLinks items={entity.founders} /> : <p>Not publicly available.</p>}
+          </section>}
+          {visibleGroups.map(([id, title, fields]) => {
+            const rows = fields.map((field) => [field, entity.evidence.flatMap((item, index) => item.field === field ? [{ item, index }] : [])] as const);
+            return <section className="profile-panel" key={id} aria-labelledby={id}>
+              <h2 id={id}>{title}</h2>
+              <dl className="profile-facts">{rows.map(([field, facts]) => <div key={field}>
+                <dt>{labels[field]}</dt>
+                <dd>{facts.length ? facts.map(({ item, index }) => <p key={index}>{field === "website" ? <a href={item.url}>{item.value}</a> : item.value} {factLink(index)}</p>) : "Not publicly available."}</dd>
+              </div>)}</dl>
+            </section>;
+          })}
+          {!!entity.related.length && <section className="profile-panel" aria-labelledby="related-heading">
+            <h2 id="related-heading">{relatedHeading}</h2><ProfileLinks items={entity.related} />
+          </section>}
+        </div>
+        <aside className="profile-stack" aria-label="Contact and evidence">
+          {entity.kind !== "event" && <section className="profile-panel" aria-labelledby="contact-heading">
+            <h2 id="contact-heading">Professional contact</h2>
+            {contacts.length ? <ul className="profile-relations">{contacts.map((item) => <li key={item.url}>
+              <p>{item.value} {factLink(entity.evidence.indexOf(item))}</p><a href={item.url}>{item.title}</a>
+              {item.checked_on && <small>Checked <time dateTime={item.checked_on}>{item.checked_on}</time></small>}
+            </li>)}</ul> : <p>No checked public professional contact is available.</p>}
+            {!!entity.social_profiles.length && <ul className="profile-relations">{entity.social_profiles.map((item) => <li key={item.url}>
+              <a href={item.url} rel="noreferrer">{item.channel === "linkedin" ? "LinkedIn" : item.channel === "x" ? "X" : item.channel === "instagram" ? "Instagram" : item.title}</a>
+              <small>Retrieved <time dateTime={item.fetched_at}>{item.fetched_at.slice(0, 10)}</time></small>
+            </li>)}</ul>}
+          </section>}
+          <section className="profile-panel" aria-labelledby="evidence-heading">
+            <h2 id="evidence-heading">Source evidence</h2>
+            {entity.evidence.length ? <ol className="profile-evidence">{entity.evidence.map((item, index) =>
+              <li key={`${item.field}:${item.url}`} id={`source-${index + 1}`}>
                 <a href={item.url}>{item.title}</a>
-                {item.checked_on && <p>Source checked <time dateTime={item.checked_on}>{item.checked_on}</time></p>}
-              </li>
-            ))}
-          </ul>
-        ) : <p>No verified source evidence is available.</p>}
-      </section>
+                <small>{labels[item.field] ?? item.field.replaceAll("_", " ")} · Source checked{item.checked_on && <> <time dateTime={item.checked_on}>{item.checked_on}</time></>}</small>
+                <p>{item.value}</p>
+              </li>)}</ol> : <p>No checked source evidence is available.</p>}
+          </section>
+        </aside>
+      </div>
     </main>
   );
 }

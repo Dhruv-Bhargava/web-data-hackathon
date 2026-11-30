@@ -1,93 +1,93 @@
 import Link from "next/link";
+import { Plus, Sparkles } from "lucide-react";
 import { Button } from "../ui/button";
 import { Notice } from "../ui/notice";
 import { accountData, getAccount } from "../account";
 import { ResearchRefresh } from "./refresh";
+import { ResearchEvidence, type ResearchSource } from "./evidence";
 
 type JobSummary = { id: string; question: string; status: string };
-type Source = { id: number; title: string; url: string; excerpt: string; origin: string; retrieved_at: string; entity_id?: string; matched_terms?: string[] };
-type Job = JobSummary & { sources: Source[]; findings: { text: string; sources: number[] }[]; error: string };
+type Job = JobSummary & { sources: ResearchSource[]; findings: { text: string; sources: number[] }[]; error: string };
 
 const errors = {
-  question: "Enter a question of 5 to 400 characters.",
+  question: "Enter a question of 5 to 370 characters.",
   limit: "The daily research limit has been reached. Try again later.",
 };
+const suggestions = [
+  "Find potential judges for an AI hackathon in Jaipur.",
+  "Find Jaipur investors with a documented early-stage SaaS focus.",
+  "Compare Jaipur startups working on sustainable technology.",
+];
 
 export default async function Research({ searchParams }: {
   searchParams: Promise<{ id?: string; error?: keyof typeof errors; q?: string }>;
 }) {
   const { id, error, q } = await searchParams;
+  const question = typeof q === "string" ? Array.from(q.trim()).slice(0, 370).join("") : "";
   const account = await getAccount();
-  if (!account) return (
-    <main id="main-content" className="account-page">
-      <h1>Research</h1>
-      <p>Sign in to run a research job and keep your sources together.</p>
-      <Link className="action-link" href="/login?next=%2Fresearch">Sign in to research</Link>
-    </main>
-  );
+  if (!account) {
+    const destination = question ? `/research?${new URLSearchParams({ q: question })}` : "/research";
+    return <main id="main-content" className="account-page">
+      <h1>Research</h1><p>Sign in to run research and keep your findings and sources together.</p>
+      {question && <p className="research-guest-question">{question}</p>}
+      <Link className="action-link" href={`/login?${new URLSearchParams({ next: destination })}`}>Sign in to research</Link>
+    </main>;
+  }
   const [history, job, projects] = await Promise.all([
     accountData<JobSummary[]>("research"),
-    id ? accountData<Job>("research", new URLSearchParams({ id })) : null,
-    id ? accountData<{id: string; name: string}[]>("projects") : null,
+    typeof id === "string" ? accountData<Job>("research", new URLSearchParams({ id })) : null,
+    id ? accountData<{id: string; name: string}[]>("projects").catch(() => null) : null,
   ]);
+  const active = job?.status === "queued" || job?.status === "running";
+
   return (
-    <main id="main-content" className="account-page">
-      <h1>AI Discovery Assistant</h1>
-      <p>Research Jaipur companies and organisations using published directory evidence and live sources where enabled.</p>
-      {error && errors[error] && <Notice tone="error">{errors[error]}</Notice>}
-      <form id="new-research" className="account-form" action="/account-api/research" method="post">
-        <input type="hidden" name="csrf" value={account.csrf} />
-                <label>Discovery focus <select name="mode">
-          <option value="auto">Choose based on my question</option>
-          <option value="startups">Startups</option>
-          <option value="investors">Potential investors</option>
-          <option value="partners">Business partners</option>
-          <option value="founders">Founders</option>
-        </select></label>
-        <label>What are you looking for? <textarea name="question" defaultValue={typeof q === "string" ? q.slice(0, 370) : undefined} minLength={5} maxLength={370} required rows={3}
-          placeholder="Find early-stage investors in Jaipur for a B2B SaaS company." /></label>
-        <Button type="submit">Start research</Button>
-      </form>
-      {id && !job && <p className="empty">Research job not found.</p>}
-      {job && <section className="account-form" aria-labelledby="research-result">
-        <h2 id="research-result">{job.question}</h2>
-        <p role="status">Status: {job.status}</p>
-        {(job.status === "queued" || job.status === "running") && <ResearchRefresh />}
-        {job.error && <p className="notice">{job.error}</p>}
-        {job.findings.length > 0 && <ul className="research-items">
-          {job.findings.map((finding, i) => <li key={i}>{finding.text} {finding.sources.map((ref) => (
-            <a key={ref} href={`#source-${ref}`} aria-label={`Source ${ref}`}>[{ref}] </a>
-          ))}</li>)}
-        </ul>}
-        {job.sources.length > 0 && <>
-          <h3>Sources</h3>
-          <ol className="research-items">
-            {job.sources.map((source) => <li key={source.id} id={`source-${source.id}`}>
-              <a href={source.url} rel="noreferrer">{source.title}</a>
-                            <p>{source.excerpt}</p>
-              {source.entity_id && <p><Link href={`/entities/${source.entity_id}`}>Open directory profile</Link></p>}
-              {source.entity_id && !!projects?.length && <form className="project-fields" action="/account-api/projects" method="post">
-                <input type="hidden" name="csrf" value={account.csrf} />
-                <input type="hidden" name="operation" value="shortlist" />
-                <input type="hidden" name="entity_id" value={source.entity_id} />
-                <label>Project <select name="project_id" required>
-                  <option value="">Choose a project</option>
-                  {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
-                </select></label>
-                <button className="button-secondary">Add to shortlist</button>
-              </form>}
-              {!!source.matched_terms?.length && <p>Matched terms: {source.matched_terms.join(", ")}</p>}
-              <small>{source.origin === "directory" ? "Directory evidence" : source.origin === "page" ? "Retrieved page" : "Search result"} · {source.retrieved_at.slice(0, 10)}</small>
-            </li>)}
-          </ol>
-        </>}
-      </section>}
-      {!!history?.length && <section className="account-form">
-        <h2>Recent research</h2>
-        <ul className="research-items">{history.map((item) => <li key={item.id}>
-          <Link href={`/research?id=${item.id}`}>{item.question}</Link> · {item.status}
-        </li>)}</ul>
-      </section>}
+    <main id="main-content" className="research-page">
+      <div className="research-workspace">
+        <aside className="research-history" aria-label="Research history">
+          <Button asChild variant="secondary"><Link href="/research#new-research"><Plus size={16} aria-hidden="true" /> New research</Link></Button>
+          <h2>Recent research</h2>
+          {history?.length ? <ul>{history.map((item) => <li key={item.id}>
+            <Link href={`/research?id=${item.id}`} aria-current={job?.id === item.id ? "page" : undefined}>{item.question}<small>{item.status}</small></Link>
+          </li>)}</ul> : <p>Your research runs will appear here.</p>}
+        </aside>
+        <div className="research-main">
+          <header><h1>AI Discovery Assistant</h1>
+            <p>Research companies, people and investors in Jaipur. Inspect citations and distinguish published profiles from web leads.</p>
+          </header>
+          {error && Object.hasOwn(errors, error) && <Notice tone="error">{errors[error]}</Notice>}
+          {id && !job && <Notice>Research job not found.</Notice>}
+          {job && <article className="research-run" aria-labelledby="research-result">
+            <header>
+              <h2 id="research-result">{job.question}</h2>
+              <p role="status" className="research-run-status" data-status={job.status}>
+                {job.status === "queued" ? "Waiting for a research worker" : job.status === "running" ? "Research in progress" : job.status === "completed" ? "Research complete" : job.status}
+              </p>
+            </header>
+            {active && <><ResearchRefresh /><p>The result will update here when the run finishes.</p></>}
+            {job.error && <Notice tone={job.status === "failed" ? "error" : "info"}>{job.error}</Notice>}
+            {!active && job.status === "completed" && <ResearchEvidence findings={job.findings} sources={job.sources} projects={projects ?? []} csrf={account.csrf} />}
+            {!active && <Link href={`/research?${new URLSearchParams({ q: job.question })}#new-research`}>Refine this question</Link>}
+          </article>}
+          <form id="new-research" className="account-form research-composer" action="/account-api/research" method="post">
+            <input type="hidden" name="csrf" value={account.csrf} />
+            <label>What are you looking for? <textarea name="question" key={question} defaultValue={question} minLength={5} maxLength={370} required rows={3}
+              placeholder="Find early-stage investors in Jaipur for a B2B SaaS company." /></label>
+            <div className="research-composer-actions">
+              <label>Discovery focus <select name="mode">
+                <option value="auto">Match my question</option><option value="startups">Startups</option>
+                <option value="investors">Potential investors</option><option value="partners">Business partners</option><option value="founders">Founders</option>
+                <option value="events">Events and news</option><option value="hiring">Hiring signals</option>
+                <option value="locations">Locations and venues</option><option value="trends">Search trends</option>
+                <option value="leads">Additional web leads</option>
+              </select></label>
+              <Button type="submit"><Sparkles size={16} aria-hidden="true" /> Start research</Button>
+            </div>
+          </form>
+          {!job && !question && <nav className="research-suggestions" aria-label="Suggested research questions">
+            {suggestions.map((item) => <Link key={item} href={`/research?${new URLSearchParams({ q: item })}#new-research`}>{item}</Link>)}
+          </nav>}
+        </div>
+      </div>
     </main>
   );
 }

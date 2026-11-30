@@ -123,6 +123,10 @@ body {
 .graph-details dl div { display: grid; grid-template-columns: minmax(5rem, 22%) 1fr; gap: .45rem; }
 .graph-details dt { color: var(--muted); }
 .graph-details dd { margin: 0; overflow-wrap: anywhere; }
+[data-theme="light"] body { background: var(--canvas); }
+[data-theme="light"] :is(.site-header, .site-footer, .portal-context, .setup-panel, .setup-graph) { background: var(--surface); }
+[data-theme="light"] .account-form :is(input:not([type=checkbox],[type=radio]), select, textarea) { background: var(--surface-muted); }
+[data-theme="light"] :is(.directory-heading, .profile-heading) { background: var(--surface); }
 @media (prefers-reduced-motion: no-preference) {
   .graph-orbit-outer { animation: network-orbit 6s ease-in-out 2 alternate; }
   .graph-node { animation-fill-mode: backwards; }
