@@ -324,18 +324,7 @@ time, .directory-count { font-family: var(--font-geist-mono), monospace; font-va
   gap: clamp(1rem, 4vw, 3rem);
 }
 .landing-workflow-art { display: block; width: 100%; height: auto; border-radius: var(--round); }
-.not-found-art { margin: 0; min-width: 0; }
-.not-found-art img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: contain;
-  background: #120f19;
-  border-radius: var(--round);
-}
-.not-found-art figcaption { margin-top: .5rem; font-size: .8rem; text-align: end; }
-.not-found-art a { color: var(--muted); text-decoration: none; }
-.not-found-art a:hover { color: var(--accent); }
+.not-found-art { display: block; width: 100%; height: auto; border-radius: var(--round); }
 @media (max-width: 760px) {
   .landing-workflow-banner, .directory-heading.not-found-panel { grid-template-columns: minmax(0, 1fr); }
   .hero { grid-template-columns: minmax(0, 1fr); min-height: 33rem; }
