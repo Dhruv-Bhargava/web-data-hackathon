@@ -27,6 +27,13 @@ export function ResearchEvidence({ findings, sources, projects, csrf }: {
   const dialog = useRef<HTMLDialogElement>(null);
   const [source, setSource] = useState<ResearchSource>();
   const byId = new Map(sources.map((entry) => [entry.id, entry]));
+  const groups = new Map<string, ResearchSource[]>();
+  for (const entry of sources) {
+    const key = entry.entity_id ? `entity:${entry.entity_id}` : `source:${entry.id}`;
+    const group = groups.get(key) ?? [];
+    group.push(entry);
+    groups.set(key, group);
+  }
 
   function inspect(entry: ResearchSource) {
     setSource(entry);
@@ -35,7 +42,7 @@ export function ResearchEvidence({ findings, sources, projects, csrf }: {
 
   return <div className="research-evidence-layout">
     <section className="research-answer" aria-labelledby="findings-title">
-      <h2 id="findings-title">Findings</h2>
+      <h2 id="findings-title">{findings.length ? "AI findings" : "No AI findings"}</h2>
       {findings.length ? <ol className="research-findings">{findings.map((finding, index) => <li key={index}>
         <p>{finding.text}</p>
         <div className="research-citations">{finding.sources.map((id) => {
@@ -47,11 +54,13 @@ export function ResearchEvidence({ findings, sources, projects, csrf }: {
 
     <details className="research-source-panel" open>
       <summary><BookOpen size={17} aria-hidden="true" /> Sources <span>{sources.length}</span><ChevronDown size={16} aria-hidden="true" /></summary>
-      {sources.length ? <ol className="research-source-list">{sources.map((entry) => <li key={entry.id}>
-        <button type="button" onClick={() => inspect(entry)} aria-label={`Inspect evidence ${entry.id}: ${entry.title}`}>
+      {sources.length ? <ol className="research-source-list">{[...groups.values()].map((entries) => <li key={entries[0].id}>
+        {entries.length > 1 && <strong className="research-source-group">{entries[0].title}</strong>}
+        {entries.map((entry) =>
+        <button key={entry.id} type="button" onClick={() => inspect(entry)} aria-label={`Inspect evidence ${entry.id}: ${entry.title}`}>
           <small>{entry.id} · {originLabel(entry.origin)}</small>
-          <strong>{entry.title}</strong>
-        </button>
+          <strong>{entries.length > 1 ? entry.url.split("/")[2] || entry.title : entry.title}</strong>
+        </button>)}
       </li>)}</ol> : <p>No sources for this run.</p>}
     </details>
 

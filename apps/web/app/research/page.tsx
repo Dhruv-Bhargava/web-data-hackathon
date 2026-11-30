@@ -70,7 +70,11 @@ export default async function Research({ searchParams }: {
               </form>
             </>}
             {job.error && <Notice tone={job.status === "failed" ? "error" : "info"}>{job.error}</Notice>}
-            {!active && job.status === "completed" && <ResearchEvidence findings={job.findings} sources={job.sources} projects={projects ?? []} csrf={account.csrf} />}
+            {!active && job.status === "completed" && <ResearchEvidence
+              findings={job.findings.filter((finding) => !job.sources.some((source) =>
+                source.origin === "directory" && finding.sources.length === 1 && finding.sources[0] === source.id &&
+                finding.text === `${source.title}: ${source.excerpt.slice(0, 400)}`))}
+              sources={job.sources} projects={projects ?? []} csrf={account.csrf} />}
             {!active && <Link href={`/research?${new URLSearchParams({ q: job.question })}#new-research`}>Refine this question</Link>}
           </article>}
           <form id="new-research" className="account-form research-composer" action="/account-api/research" method="post">

@@ -23,6 +23,8 @@ ALIASES = {
     "edtech": {"education", "coaching"},
     "saas": {"software", "subscriptions"},
     "fintech": {"financial technology", "payments"},
+    "ai": {"artificial intelligence", "machine learning", "generative ai"},
+    "judges": {"judge", "juror", "jury", "hackathon mentor"},
 }
 
 
