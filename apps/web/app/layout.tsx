@@ -49,7 +49,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   );
   const publicFooter = (
         <footer className="site-footer">
-          <div className="shell footer-inner"><Link className="wordmark" href="/">NODE0</Link><span>Jaipur’s startup directory</span></div>
+          <div className="shell footer-inner"><Link className="wordmark" href="/">NODE0</Link><span>Jaipur’s startup directory</span><Link href="/sitemap" prefetch={false}>Sitemap</Link></div>
         </footer>
   );
   return (
