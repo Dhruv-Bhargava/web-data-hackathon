@@ -21,7 +21,7 @@ from research_worker import ProviderFailure, provider_get, structured_rows
 
 router = APIRouter()
 CHANNEL = "profile_enrichment"
-FOUNDER_LOOKUP_CHANNEL = "founder_linkedin_serp"
+FOUNDER_LOOKUP_CHANNEL = "founder_serp"
 CACHE_TTL = timedelta(days=7)
 FOUNDER_RELATIONSHIPS = ("founder_of", "cofounder_of", "cofounder_cto_of", "founded")
 CURATED = {
