@@ -9,6 +9,7 @@ import { ArrowUpRight } from "lucide-react";
 import { AppShell } from "./app-shell";
 import { getAccount } from "./account";
 import { Button } from "./ui/button";
+import { noIndex, siteUrl } from "./seo";
 import { ThemeToggle } from "./ui/theme-toggle";
 import "./ui/tokens.css";
 import "./styles.css";
@@ -16,6 +17,8 @@ import "./ui/components.css";
 import "./experience.css";
 
 export const metadata: Metadata = {
+  metadataBase: siteUrl,
+  robots: noIndex,
   title: { default: "NODE0 | Jaipur’s startup ecosystem", template: "%s | NODE0" },
   description: "Discover Jaipur’s startups, founders, investors, events and organisations. Explore profiles with published sources.",
   icons: { icon: "/brand/node0-mark.svg" },

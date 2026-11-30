@@ -6,6 +6,9 @@ import { ArrowUpRight } from "lucide-react";
 import { getAccount } from "./account";
 import { directoryRequest, type Entity } from "./directory";
 import { HomeMotion } from "./home-motion";
+import { indexable, JsonLd, siteUrl } from "./seo";
+
+export const metadata = { alternates: { canonical: "/" }, robots: indexable };
 
 const destinations = [
   ["startup", "Startups", "Explore companies building in Jaipur.", "ST"],
@@ -33,6 +36,7 @@ export default async function Home({ searchParams }: {
 
   return (
     <main id="main-content" className="shell home-page">
+      <JsonLd data={{ "@type": "WebSite", name: "NODE0", url: siteUrl.origin }} />
       <HomeMotion>
         <section className="hero" aria-labelledby="home-title">
           <Image src="/brand/jaipur-hero.webp" alt="" fill priority sizes="(min-width: 1300px) 1240px, 94vw" className="hero-photo" />

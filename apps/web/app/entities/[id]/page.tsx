@@ -4,12 +4,13 @@ import { ProfileSourceLink } from "./source-link";
 import { ProfileEnrichment, type Enrichment } from "./profile-enrichment";
 import { GrowthHistory, type GrowthEvent } from "./growth";
 import Link from "next/link";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, Building2, FolderPlus, MapPin, UserRound } from "lucide-react";
 import { accountData, getAccount } from "../../account";
 import { directoryRequest, type Entity } from "../../directory";
 import { Button } from "../../ui/button";
+import { indexable, JsonLd, noIndex, siteUrl } from "../../seo";
 
 type Relationship = { id: string; name: string; relationship: string };
 type Evidence = { field: string; value: string; status: string; url: string; title: string; checked_on: string | null };
@@ -22,6 +23,33 @@ type Profile = Entity & {
   social_profiles: { channel: string; url: string; title: string; excerpt: string; fetched_at: string }[];
   evidence: Evidence[];
 };
+
+const getProfile = cache(async (id: string) => {
+  const response = await directoryRequest(`/api/v1/entities/${encodeURIComponent(id)}`);
+  const entity: Profile | null = response?.ok ? await response.json() : null;
+  return { entity, missing: response?.status === 404 };
+});
+
+function profilePath(id: string) {
+  return `/entities/${encodeURIComponent(id)}`;
+}
+
+export async function generateMetadata({ params, searchParams }: {
+  params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }>;
+}) {
+  const [{ id }, { tab }] = await Promise.all([params, searchParams]);
+  const { entity } = await getProfile(id);
+  if (!entity) return { robots: noIndex };
+  const description = entity.summary.trim().replace(/\s+/g, " ").slice(0, 160) ||
+    `Explore ${entity.name} and its published sources on NODE0.`;
+  return {
+    title: entity.name,
+    description,
+    alternates: { canonical: profilePath(entity.id) },
+    robots: tab ? noIndex : indexable,
+    openGraph: { title: entity.name, description, url: profilePath(entity.id), type: "website" as const },
+  };
+}
 
 const labels: Record<string, string> = {
   product: "Products and services", customers: "Customers", milestone: "Company milestone",
@@ -69,13 +97,11 @@ export default async function EntityProfile({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }>;
 }) {
   const { id } = await params;
-  const [response, account] = await Promise.all([
-    directoryRequest(`/api/v1/entities/${encodeURIComponent(id)}`), getAccount().catch(() => null),
+  const [{ entity, missing }, account] = await Promise.all([
+    getProfile(id), getAccount().catch(() => null),
   ]);
-  if (response?.status === 404) notFound();
-  if (!response?.ok) return <main id="main-content" className="profile-page"><Link href="/discover">Back to discovery</Link><p className="notice" role="status">This profile is temporarily unavailable.</p></main>;
-
-  const entity: Profile = await response.json();
+  if (missing) notFound();
+  if (!entity) return <main id="main-content" className="profile-page"><Link href="/discover">Back to discovery</Link><p className="notice" role="status">This profile is temporarily unavailable.</p></main>;
   const startup = entity.kind === "startup";
   const newsTab = startup && (await searchParams).tab === "news";
   const contacts = entity.evidence.filter((item) => item.field === "professional_contact");
@@ -109,6 +135,12 @@ export default async function EntityProfile({ params, searchParams }: {
 
   return (
     <main id="main-content" className="profile-page profile-dossier">
+      {!newsTab && (person || startup || entity.kind === "organisation") && <JsonLd data={{
+        "@type": person ? "Person" : "Organization",
+        name: entity.name,
+        description: entity.summary || undefined,
+        mainEntityOfPage: new URL(profilePath(entity.id), siteUrl).href,
+      }} />}
       <Button asChild variant="ghost" size="compact"><Link className="profile-back" href={startup ? "/discover?kind=startup" : founder ? "/discover?kind=founder" : "/discover"}><ArrowLeft size={16} aria-hidden="true" /> Back to discovery</Link></Button>
       <header className="profile-heading">
         <div className="profile-identity">

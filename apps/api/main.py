@@ -213,6 +213,12 @@ def list_entities(
         )
 
 
+@app.get("/api/v1/sitemap/entities")
+def sitemap_entities() -> list[str]:
+    with Session() as session:
+        return list(session.scalars(select(Entity.id).where(Entity.published.is_(True)).order_by(Entity.id)))
+
+
 @app.get("/api/v1/entities/{entity_id}")
 def entity_profile(entity_id: str) -> Profile:
     with Session() as session:

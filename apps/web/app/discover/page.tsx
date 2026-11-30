@@ -6,6 +6,19 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Notice } from "../ui/notice";
 import { directoryRequest, type Entity } from "../directory";
+import { indexable, noIndex } from "../seo";
+
+export async function generateMetadata({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  return {
+    title: "Discover Jaipur startups, founders and investors",
+    description: "Browse Jaipur’s startup directory and explore companies, founders, investors and events with published sources.",
+    alternates: { canonical: "/discover" },
+    robots: Object.keys(params).length ? noIndex : indexable,
+  };
+}
 
 const categories = [
   ["", "All categories"], ["person", "People"], ["founder", "Founders"], ["startup", "Startups"],
