@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const [cookieStore, account] = await Promise.all([cookies(), getAccount()]);
+  const [cookieStore, account] = await Promise.all([cookies(), getAccount().catch(() => null)]);
   const theme = cookieStore.get("node0_theme")?.value === "light" ? "light" : "dark";
   return (
     <html lang="en" data-theme={theme} className={`${GeistSans.variable} ${GeistMono.variable}`}>
@@ -35,7 +35,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <nav aria-label="Main navigation">
               <Link href="/discover">Discover</Link>
               <Link href="/research">Research</Link>
-              {account ? <Link href="/projects">Projects</Link> : <>
+              {account?.onboarding_pending ? <Link href="/onboarding">Finish setup</Link> : account ? <Link href="/projects">Projects</Link> : <>
                 <Link href="/login">Sign in</Link>
                 <Button asChild size="compact"><Link href="/onboarding">Get started <ArrowUpRight size={15} aria-hidden="true" /></Link></Button>
               </>}

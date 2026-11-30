@@ -27,7 +27,7 @@ export default async function Home({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const [account, { created }, response] = await Promise.all([
-    getAccount(), searchParams, directoryRequest("/api/v1/entities", new URLSearchParams({ kind: "startup", limit: "3" })),
+    getAccount().catch(() => null), searchParams, directoryRequest("/api/v1/entities", new URLSearchParams({ kind: "startup", limit: "3" })),
   ]);
   const preview: { items: Entity[]; total: number } | null = response?.ok ? await response.json() : null;
 
@@ -81,7 +81,8 @@ export default async function Home({ searchParams }: {
         <section className="landing-preview" aria-labelledby="preview-title">
           <div className="section-heading">
             <h2 id="preview-title">Look up a company or founder</h2>
-            {preview && <p>{preview.total.toLocaleString("en-IN")} startup profiles in the directory</p>}
+            {preview ? <p>{preview.total.toLocaleString("en-IN")} startup profiles in the directory</p>
+              : <p>The directory preview is temporarily unavailable. <Link href="/discover">Open the directory</Link></p>}
           </div>
           {!!preview?.items.length && <ul className="landing-records" aria-label="Startup profiles">
             {preview.items.map((item) => <li key={item.id}>
