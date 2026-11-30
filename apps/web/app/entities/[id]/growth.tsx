@@ -1,5 +1,6 @@
 "use client";
 
+import { ProfileSourceLink } from "./source-link";
 import { useState } from "react";
 
 export type GrowthEvent = {
@@ -31,7 +32,7 @@ export function GrowthHistory({ events }: { events: GrowthEvent[] }) {
     </figure>}
     <ol className="growth-timeline">{visible.map((event) => <li key={event.date + event.metric + event.url}>
       <time dateTime={event.date}>{event.date}</time><strong>{event.metric}</strong>
-      <p>{event.description}</p><a href={event.url} rel="noreferrer">{event.source}</a>
+      <p>{event.description}</p><ProfileSourceLink href={event.url}>{event.source}</ProfileSourceLink>
     </li>)}</ol>
   </section>;
 }

@@ -1,6 +1,8 @@
 "use client";
 
+import { ProfileSourceLink } from "./source-link";
 import Link from "next/link";
+import { Button } from "../../ui/button";
 import { useState } from "react";
 import "./profile-enrichment.css";
 
@@ -73,7 +75,7 @@ export function ProfileEnrichment({ initial, entityId, csrf }: {
       </header>
       {!result.available ? <p>A matching LinkedIn profile is required to enrich this record.</p>
         : !result.configured ? <p>Profile enrichment is temporarily unavailable.</p>
-          : !csrf ? <p><Link href="/login">Sign in</Link> to enrich this profile.</p>
+          : !csrf ? <Button asChild variant="secondary" size="compact"><Link href="/login">Sign in to enrich</Link></Button>
             : !result.updated_at && <p>Retrieve available public professional details from LinkedIn.</p>}
       <p role="status" className={status ? undefined : "enrichment-status-empty"}>{status}</p>
       {error && <p role="alert">{error}</p>}
@@ -85,7 +87,7 @@ export function ProfileEnrichment({ initial, entityId, csrf }: {
             {section.entries.length > 0 && <ul className={section.title === "Skills" ? "selected-goals" : "enrichment-records"}>
               {section.entries.map((entry, index) => (
                 <li key={entry.title + index}>
-                  {entry.url ? <a href={entry.url} rel="noreferrer">{entry.title}</a> : <strong>{entry.title}</strong>}
+                  {entry.url ? <ProfileSourceLink href={entry.url}>{entry.title}</ProfileSourceLink> : <strong>{entry.title}</strong>}
                   {entry.fields.length > 0 && <Facts fields={entry.fields} />}
                 </li>
               ))}

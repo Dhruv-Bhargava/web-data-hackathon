@@ -1,3 +1,4 @@
+import { ProfileSourceLink } from "./source-link";
 import { ProfileEnrichment, type Enrichment } from "./profile-enrichment";
 import { GrowthHistory, type GrowthEvent } from "./growth";
 import Link from "next/link";
@@ -109,7 +110,7 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
           <div>
             <p className="eyebrow">{startup ? "Startup" : founder ? "Founder" : person ? "Professional" : entity.kind}</p>
             <h1>{entity.name}</h1>
-            {!!foundingCompanies.length && <p>{foundingCompanies.map((item) => <Link key={item.id + item.relationship} href={`/entities/${item.id}`}>
+            {!!foundingCompanies.length && <p>{foundingCompanies.map((item) => <Link className="profile-affiliation" key={item.id + item.relationship} href={`/entities/${item.id}`}>
               {relationshipLabel(item.relationship)} · {item.name}
             </Link>)}</p>}
             {(entity.location || entity.sector) && <p className="profile-location"><MapPin size={15} aria-hidden="true" />{[entity.location, entity.sector].filter(Boolean).join(" · ")}</p>}
@@ -131,7 +132,7 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
         </Suspense>}
       </header>
       <nav className="profile-sections" aria-label="Profile sections">
-        {sections.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}
+        {sections.map(([id, label]) => <Button key={id} asChild variant="secondary" size="compact"><a href={`#${id}`}>{label}</a></Button>)}
       </nav>
       <div className="profile-columns">
         <div className="profile-stack">
@@ -151,7 +152,7 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
               <h2 id={id}>{title}</h2>
               <dl className="profile-facts">{rows.map(([field, facts]) => <div key={field}>
                 <dt>{labels[field]}</dt>
-                <dd>{facts.length ? facts.map(({ item, index }) => <p key={index}>{field === "website" ? <a href={item.url}>{item.value}</a> : item.value} {factLink(index)}</p>) : "Not publicly available."}</dd>
+                <dd>{facts.length ? facts.map(({ item, index }) => <p key={index}>{field === "website" ? <ProfileSourceLink href={item.url}>{item.value}</ProfileSourceLink> : item.value} {factLink(index)}</p>) : "Not publicly available."}</dd>
               </div>)}</dl>
             </section>;
           })}
@@ -163,11 +164,11 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
           {entity.kind !== "event" && <section className="profile-panel" aria-labelledby="contact-heading">
             <h2 id="contact-heading">Professional contact</h2>
             {contacts.length ? <ul className="profile-relations">{contacts.map((item) => <li key={item.url}>
-              <p>{item.value} {factLink(entity.evidence.indexOf(item))}</p><a href={item.url}>{item.title}</a>
+              <p>{item.value} {factLink(entity.evidence.indexOf(item))}</p><ProfileSourceLink href={item.url}>{item.title}</ProfileSourceLink>
               {item.checked_on && <small>Checked <time dateTime={item.checked_on}>{item.checked_on}</time></small>}
             </li>)}</ul> : <p>No checked public professional contact is available.</p>}
             {!!entity.social_profiles.length && <ul className="profile-relations">{entity.social_profiles.map((item) => <li key={item.url}>
-              <a href={item.url} rel="noreferrer">{item.channel === "linkedin" ? "LinkedIn" : item.channel === "x" ? "X" : item.channel === "instagram" ? "Instagram" : item.title}</a>
+              <ProfileSourceLink href={item.url}>{item.channel === "linkedin" ? "LinkedIn" : item.channel === "x" ? "X" : item.channel === "instagram" ? "Instagram" : item.title}</ProfileSourceLink>
               <small>Retrieved <time dateTime={item.fetched_at}>{item.fetched_at.slice(0, 10)}</time></small>
             </li>)}</ul>}
           </section>}
@@ -176,7 +177,7 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
             <h2 id="evidence-heading">Source evidence</h2>
             {entity.evidence.length ? <ol className="profile-evidence">{entity.evidence.map((item, index) =>
               <li key={`${item.field}:${item.url}`} id={`source-${index + 1}`}>
-                <a href={item.url}>{item.title}</a>
+                <ProfileSourceLink href={item.url}>{item.title}</ProfileSourceLink>
                 <small>{labels[item.field] ?? item.field.replaceAll("_", " ")} · Source checked{item.checked_on && <> <time dateTime={item.checked_on}>{item.checked_on}</time></>}</small>
                 <p>{item.value}</p>
               </li>)}</ol> : <p>No checked source evidence is available.</p>}

@@ -496,12 +496,25 @@ time, .directory-count { font-family: var(--font-geist-mono), monospace; font-va
 .growth-timeline time { display: block; }
 
 .profile-dossier .profile-back { margin-bottom: .65rem; }
-.profile-dossier .profile-sections { gap: .35rem; }
 .profile-sections a, .app-topbar nav a { padding: .35rem .55rem; border-radius: var(--radius); color: var(--muted); text-decoration: none; }
 .profile-sections a:hover, .app-topbar nav a:hover { background: var(--surface-muted); color: var(--ink); }
-.profile-dossier :is(a.ui-button, .profile-relations a) { text-decoration: none; }
 .profile-relations a { display: inline-flex; align-items: center; gap: .35rem; font-weight: 600; }
-.profile-relations a:hover { text-decoration: underline; }
 .profile-project-loading { min-height: 2rem; font-size: .85rem; }
 .route-loading { display: grid; gap: 1rem; margin-top: 1rem; }
 .route-loading .directory-skeleton:first-child { min-height: 8rem; }
+
+.profile-dossier a { text-decoration: none; }
+.profile-dossier .profile-sections { gap: .45rem; padding: .8rem 0; }
+.profile-sections .ui-button { border-color: var(--line); border-radius: 999px; padding-inline: .8rem; }
+.profile-sections .ui-button:hover { border-color: var(--accent); color: var(--ink); }
+.profile-dossier .profile-source-link, .profile-dossier .profile-affiliation {
+  display: inline-flex; align-items: center; gap: .35rem; max-width: 100%;
+  padding: .24rem .5rem; border: 1px solid var(--line); border-radius: var(--radius);
+  color: var(--ink); background: var(--surface-muted); font-size: .85rem; vertical-align: baseline;
+}
+.profile-source-link svg { flex: none; }
+.profile-dossier :is(.profile-source-link, .profile-affiliation, .profile-source-ref):hover {
+  background: var(--accent-wash); color: var(--accent); border-color: var(--accent);
+}
+.profile-dossier .profile-source-ref { padding-inline: .18rem; border-radius: .25rem; }
+.profile-dossier .profile-relations a:hover { text-decoration: none; color: var(--accent); }
