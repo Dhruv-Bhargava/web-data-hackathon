@@ -1,0 +1,20 @@
+.deep-research { display: grid; gap: .85rem; }
+.deep-research-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
+.deep-research-heading h2 { margin: 0 0 .3rem; }
+.deep-reference { display: block; font-size: .825rem; color: var(--muted); }
+.deep-field-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .65rem; }
+.deep-field-grid > div, .deep-evidence-panel { min-width: 0; padding: .85rem; border: 1px solid var(--line); border-radius: var(--round); }
+.deep-field-grid dt { font-weight: 650; }
+.deep-field-grid dd { margin: .25rem 0 0; overflow-wrap: anywhere; }
+.deep-proofs { margin: .4rem 0; padding-inline-start: 1.2rem; }
+.deep-proofs li + li { margin-top: .5rem; }
+.deep-proofs blockquote { color: var(--muted); margin: .35rem 0; }
+.deep-chart { height: 13rem; min-width: 0; }
+.deep-date-filter { display: flex; gap: .8rem; flex-wrap: wrap; }
+.deep-date-filter label { display: grid; gap: .35rem; }
+.deep-portrait { width: 4rem; height: 4rem; border: 1px solid var(--accent); border-radius: 50%; object-fit: contain; }
+.deep-relations { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; margin: .75rem 0; }
+.deep-relations ul { margin: 0; list-style: none; border-inline-start: 1px solid var(--accent); padding-inline-start: .85rem; }
+.deep-relations li { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; }
+.deep-relations li span { color: var(--muted); font-size: .8rem; }
+.deep-map { display: block; width: 100%; height: 18rem; margin-top: .75rem; border: 1px solid var(--line); }

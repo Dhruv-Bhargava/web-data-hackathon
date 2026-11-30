@@ -74,6 +74,9 @@ def profile_state(db, entity):
         select(Source.url).join(Claim, Claim.source_id == Source.id)
         .where(Claim.entity_id == entity.id, Claim.status == "source_checked")
     ))
+    urls.extend(db.scalars(select(Claim.value).where(
+        Claim.entity_id == entity.id, Claim.status == "source_checked", Claim.field == "official_profile",
+    )))
     official = db.get(EnrichmentSnapshot, (entity.id, "linkedin"))
     if official:
         urls.extend(row.get("url") for row in official.results if row.get("verification") == "official_link")
