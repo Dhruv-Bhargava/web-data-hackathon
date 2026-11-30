@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SetupGraph } from "../../onboarding/graph";
 import { redirect } from "next/navigation";
 import { accountStatus } from "../../account";
 import { goals, intentQuery, readIntent, roles } from "../../intent";
@@ -24,7 +25,11 @@ export default async function Portal({
   const status = await accountStatus();
   const signIn = new URLSearchParams({ role: intent.role, goals: intent.goals.join(",") });
   return (
-    <main id="main-content" className="account-page">
+    <main id="main-content" className="setup-page">
+      <div className="setup-layout">
+        <SetupGraph role={roles.find(([key]) => key === intent.role)?.[1]}
+          purposes={goals.filter(([key]) => intent.goals.includes(key)).map(([, label]) => label)} />
+        <section className="setup-panel setup-portal">
       <h1>{title}</h1>
       <p>{description}</p>
       <h2>What you came to do</h2>
@@ -36,6 +41,8 @@ export default async function Portal({
         <a className="action-link" href={`${status.origin}/account-api/start?${signIn}`}>Sign in securely</a>
       ) : <p className="notice" role="status">Sign-in is unavailable right now. You can still browse the directory.</p>}
       <p><Link href={`/onboarding?edit=1&${intentQuery(intent)}`}>Change answers</Link></p>
+        </section>
+      </div>
     </main>
   );
 }

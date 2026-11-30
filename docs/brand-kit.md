@@ -24,7 +24,7 @@ Use the NODE0 wordmark in uppercase with the linked N mark. The diagonal and two
 | Decorative divider | #DBCECE | #4B3B4A |
 | Input outline | #8D7782 | #A38E9E |
 
-Coral identifies primary actions, links, and focus. Use the quieter accent tint for selected options, errors, and confirmations. Pair the tint with explicit copy so the state is apparent without colour. Follow the system colour preference. Over photography, use warm white and a deep ink scrim.
+Coral identifies primary actions, links, and focus. Use the quieter accent tint for selected options, errors, and confirmations. Pair the tint with explicit copy so the state is apparent without colour. The website uses the dark palette by default. The light values are retained for brand materials. Over photography, use warm white and a deep ink scrim.
 
 ## Typography
 
