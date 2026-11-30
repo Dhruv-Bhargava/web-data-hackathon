@@ -23,6 +23,15 @@ export default async function Portal({
   if (route.portal !== intent.portal) redirect(`/login/${intent.portal}?${intentQuery(intent)}`);
   const [title, description] = portals[intent.portal];
   const status = await accountStatus();
+  const register = values.mode === "register";
+  const emailErrors = {
+    invalid: "Enter a valid email and a password.",
+    credentials: "The email or password is incorrect.",
+    registration: "Could not create an account with those details. Try signing in.",
+    limited: "Too many attempts. Try again in 15 minutes.",
+  };
+  const emailError = typeof values.email_error === "string" && Object.hasOwn(emailErrors, values.email_error)
+    ? emailErrors[values.email_error as keyof typeof emailErrors] : null;
   const providerNames: Record<string, string> = { google: "Google", github: "GitHub", oidc: "your organization" };
   return (
     <main id="main-content" className="setup-page">
@@ -37,6 +46,21 @@ export default async function Portal({
       <ul className="selected-goals">
         {goals.filter(([key]) => intent.goals.includes(key)).map(([key, label]) => <li key={key}>{label}</li>)}
       </ul>
+      {status.password && <section aria-labelledby="email-heading">
+        <h2 id="email-heading">{register ? "Create an account with email" : "Sign in with email"}</h2>
+        <form className="account-form" action="/account-api/password" method="post">
+          <input type="hidden" name="role" value={intent.role} />
+          <input type="hidden" name="goals" value={intent.goals.join(",")} />
+          <input type="hidden" name="operation" value={register ? "register" : "login"} />
+          {emailError && <p role="alert">{emailError}</p>}
+          <label>Email <input name="email" type="email" required autoComplete="email" maxLength={254} /></label>
+          <label>Password <input name="password" type="password" required autoComplete={register ? "new-password" : "current-password"} /></label>
+          <button type="submit">{register ? "Create account" : "Sign in"}</button>
+        </form>
+        <Link href={`/login/${intent.portal}?${intentQuery(intent)}&mode=${register ? "login" : "register"}`}>
+          {register ? "Already have an account? Sign in" : "New to NODE0? Create an account"}
+        </Link>
+      </section>}
       {status.providers.length > 0 && status.origin ? (
         <div className="account-actions">
           {status.providers.map((provider) => (
@@ -45,7 +69,7 @@ export default async function Portal({
             })}`}>Continue with {providerNames[provider] ?? provider}</a>
           ))}
         </div>
-      ) : <p className="notice" role="status">Sign-in is unavailable right now. You can still browse the directory.</p>}
+      ) : !status.password && <p className="notice" role="status">Sign-in is unavailable right now. You can still browse the directory.</p>}
       <p><Link href={`/onboarding?edit=1&${intentQuery(intent)}`}>Change answers</Link></p>
         </section>
       </div>

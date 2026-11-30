@@ -91,7 +91,7 @@ async def authorized_form(request):
 
 @router.get("/status")
 def status():
-    return {"providers": list(providers), "origin": APP_ORIGIN if providers else None}
+    return {"providers": list(providers), "origin": APP_ORIGIN if ENABLED else None, "password": ENABLED}
 
 
 @router.get("/start")

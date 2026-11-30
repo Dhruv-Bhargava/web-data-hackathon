@@ -9,6 +9,7 @@ from sqlalchemy import func, or_, select, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from accounts import setup_accounts
+from password_auth import router as password_router
 from research import router as research_router
 from projects import router as projects_router
 from database import Session
@@ -77,6 +78,7 @@ class Profile(DirectoryEntry):
 
 app = FastAPI(title="NODE0 API", version="0.2.0")
 setup_accounts(app)
+app.include_router(password_router)
 app.include_router(research_router)
 app.include_router(projects_router)
 

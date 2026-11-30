@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 const sessionCookie = "node0_session";
 const allowedActions: Record<string, string[]> = {
   GET: ["start", "callback", "project-export"],
-  POST: ["sign-out", "ecosystems", "claims", "research", "projects"],
+  POST: ["sign-out", "ecosystems", "claims", "research", "projects", "password"],
 };
 
 type Account = {
@@ -19,12 +19,12 @@ function apiUrl(action: string) {
   return new URL(`/account-api/${action}`, process.env.API_BASE_URL ?? "http://127.0.0.1:8016");
 }
 
-export async function accountStatus(): Promise<{ providers: string[]; origin: string | null }> {
+export async function accountStatus(): Promise<{ providers: string[]; origin: string | null; password: boolean }> {
   try {
     const result = await fetch(apiUrl("status"), { cache: "no-store", signal: AbortSignal.timeout(5000) });
     if (result.ok) return await result.json();
   } catch {}
-  return { providers: [], origin: null };
+  return { providers: [], origin: null, password: false };
 }
 
 export async function getAccount(): Promise<Account | null> {
@@ -56,6 +56,8 @@ export async function forwardAccountRequest(request: Request, action: string) {
       return new Response("Unsupported form format", { status: 415 });
     }
     headers.set("Content-Type", contentType);
+    const origin = request.headers.get("origin");
+    if (origin) headers.set("Origin", origin);
     const reader = request.body?.getReader();
     const decoder = new TextDecoder();
     body = "";

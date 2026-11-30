@@ -73,6 +73,7 @@ class Account(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     issuer: Mapped[str] = mapped_column(String(255))
     subject: Mapped[str] = mapped_column(String(255))
+    password_hash: Mapped[str | None] = mapped_column(String(160))
     role: Mapped[str] = mapped_column(String(24))
     portal: Mapped[str] = mapped_column(String(24))
     goals: Mapped[str] = mapped_column(Text)
@@ -148,3 +149,11 @@ class EnrichmentSnapshot(Base):
     channel: Mapped[str] = mapped_column(String(20), primary_key=True)
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     results: Mapped[list] = mapped_column(JSONB)
+
+
+class PasswordAttempt(Base):
+    __tablename__ = "password_attempts"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    count: Mapped[int]
