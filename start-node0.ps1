@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
     [switch] $NoBrowser,
+    [switch] $PrepareOnly,
     [ValidateRange(1024, 65436)] [int] $ApiPort = 8016,
     [ValidateRange(1024, 65436)] [int] $WebPort = 3000
 )
@@ -135,6 +136,8 @@ try {
     } finally {
         Pop-Location
     }
+
+    if ($PrepareOnly) { return }
 
     $apiBase = Start-Node0Service -Name 'api' -PreferredPort $ApiPort -Executable $python -Directory $api `
         -Arguments @('-m', 'uvicorn', 'main:app', '--host', '127.0.0.1') -ProbePath '/ready' -Expected '"ready"'

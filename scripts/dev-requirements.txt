@@ -1,0 +1,3 @@
+textual==8.2.8
+playwright==1.65.2
+watchfiles==1.3.0

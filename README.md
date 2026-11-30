@@ -39,3 +39,13 @@ To stage the legacy workbooks for review, run the import command with `--workboo
 After installing the Python and web dependencies, run `./start-node0.ps1` from PowerShell. It starts the local Compose database, applies migrations, loads the discovery seeds, and starts the API and Next.js on available loopback ports. It opens Discovery and the API docs after they are ready. Use `./start-node0.ps1 -NoBrowser` for terminal-only startup.
 
 The launcher reuses healthy processes it started in this checkout. Logs and process IDs are under .startup-logs. For a separately configured database, use the manual startup steps above.
+
+### Live development dashboard
+
+Run `./dev-node0.ps1` in Windows Terminal. The launcher creates the Python virtual environment if needed, installs Python and npm dependencies, downloads Playwright Chromium, and prepares the local PostgreSQL database. Install Python 3.12+, Node.js 24+ and Docker Desktop once before using it. Run one Next.js development server for this checkout at a time.
+
+The dashboard opens NODE0 in its own Chromium window. Use Tab and Shift+Tab to cycle between Browser, Backend and Frontend, and Q to quit. Next.js refreshes frontend edits automatically. The dashboard watches Python files, restarts FastAPI when they change, and refreshes Chromium when the API is ready. The Browser tab captures console messages, page errors and HTTP request results from the NODE0 tab it opens.
+
+Each stream is saved in .startup-logs as JSON Lines with timestamps, levels and event types. Quitting closes the dashboard-owned web, API and browser processes. PostgreSQL stays running so the next launch can reuse it. Use `./dev-node0.ps1 -SmokeTest` to verify startup, console capture and keyboard navigation with headless Chromium.
+
+If the Chromium download is unavailable, set NODE0_CHROMIUM_EXECUTABLE to the full path of an existing Chromium executable before running the launcher.
