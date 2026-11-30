@@ -4,6 +4,7 @@ import { directoryRequest, type Entity } from "../../directory";
 
 type Profile = Entity & {
   roles: string[];
+  related: { id: string; name: string; relationship: string }[];
   founders: { id: string; name: string; relationship: string }[];
   social_profiles: { channel: string; url: string; title: string; excerpt: string; fetched_at: string }[];
   evidence: { field: string; value: string; url: string; title: string; checked_on: string | null }[];
@@ -18,12 +19,37 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
   }
 
   const entity: Profile = await response.json();
+  const labels: Record<string, string> = {
+    product: "Products and services", customers: "Customers", milestone: "Company milestone",
+    experience: "Professional background", expertise: "Areas of work", stage: "Investment stage",
+    investment_focus: "Investment focus", investor_type: "Investor type", focus: "Ecosystem focus",
+    support: "Support and programmes",
+  };
+  const facts = entity.evidence.filter((item) => Object.hasOwn(labels, item.field));
+  const overview = entity.roles.includes("ecosystem") ? "About this ecosystem"
+    : entity.kind === "startup" ? "Company overview"
+    : entity.kind === "person" ? "Professional overview" : "Overview";
   return (
     <main id="main-content" className="profile-page">
       <Link href="/discover">Back to discovery</Link>
       <h1>{entity.name}</h1>
       <p>{entity.location} &middot; {entity.sector}{entity.roles.length > 0 && ` · ${entity.roles.join(", ")}`}</p>
-      <p>{entity.summary}</p>
+      <section className="account-form" aria-labelledby="overview-heading">
+        <h2 id="overview-heading">{overview}</h2>
+        <p>{entity.summary}</p>
+        {facts.length > 0 && <dl className="profile-facts">{facts.map((fact) => (
+          <div key={fact.field + fact.url}>
+            <dt>{labels[fact.field]}</dt>
+            <dd>{fact.value} <a href={fact.url}>{fact.title}</a></dd>
+          </div>
+        ))}</dl>}
+      </section>
+      {entity.related.length > 0 && <section aria-labelledby="related-heading">
+        <h2 id="related-heading">{entity.roles.includes("ecosystem") ? "Explore the ecosystem" : entity.kind === "person" ? "Companies and affiliations" : "Related profiles"}</h2>
+        <ul className="evidence-list">{entity.related.map((item) => (
+          <li key={item.id + item.relationship}><Link href={`/entities/${item.id}`}>{item.name}</Link></li>
+        ))}</ul>
+      </section>}
       {entity.event_starts_on && <p><time dateTime={entity.event_starts_on}>{entity.event_starts_on}</time>{entity.event_ends_on && entity.event_ends_on !== entity.event_starts_on && <> to <time dateTime={entity.event_ends_on}>{entity.event_ends_on}</time></>}</p>}
       {entity.kind !== "event" && <section aria-labelledby="contact-heading">
         <h2 id="contact-heading">Professional contact</h2>

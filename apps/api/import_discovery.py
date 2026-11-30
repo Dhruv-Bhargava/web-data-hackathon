@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
 from database import Session
+from editorial import FACTS, ISTART
 from models import Claim, Entity, Relationship, Role, Source
 
 
@@ -23,6 +24,9 @@ EVENT_DATES = {
 SCRAPINGDOG_ABOUT = "https://www.scrapingdog.com/about/"
 
 SEEDS = (
+    ("jaipur-startup-ecosystem", "organisation", "Jaipur Startup Ecosystem", "Entrepreneurship",
+     "Explore Jaipur companies, founders, investors, incubation centres and startup events.",
+     ISTART, "iStart Rajasthan", ("ecosystem",)),
     ("scrapingdog", "startup", "Scrapingdog", "Data infrastructure",
      "A Jaipur-based company providing web data extraction APIs.",
      "https://www.linkedin.com/company/scrapingdog/", "Scrapingdog company profile", ()),
@@ -113,6 +117,15 @@ def seed(session):
         save_claim(session, entity_id, source_id, "summary", summary, "source_checked", date(2026, 11, 30))
         for role in roles:
             session.execute(insert(Role).values(entity_id=entity_id, role=role).on_conflict_do_nothing())
+    for entity_id, (url, title, facts) in FACTS.items():
+        source_id = save_source(session, url, title)
+        for field, detail in facts.items():
+            save_claim(session, entity_id, source_id, field, detail, "source_checked", date(2026, 11, 30))
+    for member in ("aic-muj", "techno-hub-jaipur", "startup-oasis", "rvcf", "scrapingdog",
+                   "saas-dekho", "funedulearn", "muj-business-conference-2026"):
+        session.execute(insert(Relationship).values(
+            origin_id="jaipur-startup-ecosystem", target_id=member, kind="directory_listing",
+        ).on_conflict_do_nothing())
     founder_source = save_source(session, SCRAPINGDOG_ABOUT, "Scrapingdog founder biographies")
     for person, kind, description in (
         ("manthan-koolwal", "founder_of", "Manthan Koolwal is the founder of Scrapingdog."),

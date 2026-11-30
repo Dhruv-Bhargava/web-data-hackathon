@@ -71,6 +71,7 @@ class Profile(DirectoryEntry):
     roles: list[str]
     evidence: list[Evidence]
     founders: list[RelatedProfile]
+    related: list[RelatedProfile]
     social_profiles: list[VerifiedSocialProfile]
 
 
@@ -158,6 +159,7 @@ def entity_profile(entity_id: str) -> Profile:
             roles=list(roles),
             evidence=[Evidence.model_validate(row._mapping) for row in evidence],
             founders=founders,
+            related=related_profiles(session, entity_id),
             social_profiles=official_social_profiles(session, entity_id),
         )
 
@@ -182,3 +184,13 @@ def official_social_profiles(session, entity_id):
                               excerpt=result["excerpt"], fetched_at=row.fetched_at)
         for row in rows for result in row.results if result.get("verification") == "official_link"
     ]
+
+
+def related_profiles(session, entity_id):
+    rows = session.execute(
+        select(Entity.id, Entity.name, Relationship.kind)
+        .join(Relationship, Relationship.target_id == Entity.id)
+        .where(Relationship.origin_id == entity_id, Entity.published.is_(True))
+        .order_by(Entity.name)
+    )
+    return [RelatedProfile(id=id, name=name, relationship=kind) for id, name, kind in rows]

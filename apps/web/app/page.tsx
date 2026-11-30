@@ -50,7 +50,7 @@ export default async function Home({ searchParams }: {
             {created === "ecosystem" && account.ecosystems.length > 0 && <p role="status" className="notice">Your ecosystem was created.</p>}
             {account.ecosystems.length > 0 && (
               <ul className="ecosystem-list" aria-label="Your ecosystems">
-                {account.ecosystems.map((item) => <li key={item.id}><h3>{item.name}</h3><p>{item.description}</p></li>)}
+                {account.ecosystems.map((item) => <li key={item.id}><h3><Link href={`/ecosystems/${item.id}`}>{item.name}</Link></h3><p>{item.description}</p></li>)}
               </ul>
             )}
           </section>

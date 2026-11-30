@@ -190,3 +190,8 @@ textarea { resize: vertical; }
 .project-fields { display: grid; gap: .75rem; }
 .invitation-message { white-space: pre-wrap; }
 .compare-grid { display: grid; gap: .85rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
+
+.profile-facts { display: grid; gap: 1rem; margin: 0; }
+.profile-facts dt { font-weight: 650; }
+.profile-facts dd { margin: .15rem 0 0; color: var(--muted); }
+.profile-facts dd a { display: block; font-size: .85rem; }

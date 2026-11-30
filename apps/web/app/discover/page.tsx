@@ -41,7 +41,7 @@ export default async function Discover({
     <main id="main-content" className="directory-page">
       <h1>Discover Jaipur</h1>
       <p className="intro">Explore startups, founders, investors and organisations. Open a profile to see its sources.</p>
-      <p className="intro"><Link href="/compare">Compare startups</Link></p>
+      <p className="intro"><Link href="/compare">Compare startups</Link> · <Link href="/entities/jaipur-startup-ecosystem">Jaipur ecosystem</Link></p>
       {kind === "event" && <nav className="account-actions intro" aria-label="Event dates">
         {([["active", "Ongoing and upcoming"], ["all", "All events"]] as const).map(([value, label]) => (
           <Link key={value} aria-current={timing === value ? "page" : undefined}
