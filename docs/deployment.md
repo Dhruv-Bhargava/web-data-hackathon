@@ -2,7 +2,7 @@
 
 ## Local staging
 
-With Docker running, use `docker compose -f compose.staging.yaml up --build -d --wait`. This builds the Linux release image and starts a separate PostgreSQL volume. It exposes the site at http://127.0.0.1:3080 and checks /healthz through the web server and API. This stack uses local-only database credentials and keeps the root .env outside the image. The image starts the research worker when SCRAPINGDOG_API_KEY is present.
+With Docker running, use `docker compose -f compose.staging.yaml up --build -d --wait`. This builds the Linux release image and starts a separate PostgreSQL volume. It exposes the site at http://127.0.0.1:3080 and checks /healthz through the web server and API. This stack uses local-only database credentials and keeps the root .env outside the image. The image starts the research worker in directory-only mode until SCRAPINGDOG_API_KEY is configured.
 
 Confirm the directory, active events, alumni, both profile sources in Compare, and the guest sign-in gate. To exercise real sign-in, use a configured staging origin and matching provider callback. Verify with two accounts, including an organizer and a student, and confirm each account sees only its own projects and research jobs.
 

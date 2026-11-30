@@ -9,7 +9,6 @@ type Job = JobSummary & { sources: Source[]; findings: { text: string; sources: 
 const errors = {
   question: "Enter a question of 5 to 400 characters.",
   limit: "The daily research limit has been reached. Try again later.",
-  unavailable: "Live search is not configured for this deployment.",
 };
 
 export default async function Research({ searchParams }: {
@@ -31,7 +30,7 @@ export default async function Research({ searchParams }: {
   return (
     <main id="main-content" className="account-page">
       <h1>Research Jaipur</h1>
-      <p>Search the public web and directory for evidence about Jaipur companies and organisations.</p>
+      <p>Research Jaipur companies and organisations using published directory evidence and live sources where enabled.</p>
       {error && errors[error] && <p role="alert">{errors[error]}</p>}
       <form className="account-form" action="/account-api/research" method="post">
         <input type="hidden" name="csrf" value={account.csrf} />

@@ -38,8 +38,6 @@ async def submit_research(request: Request):
     question = str(form.get("question", "")).strip()
     if not 5 <= len(question) <= 400:
         return redirect("/research?error=question")
-    if not SCRAPINGDOG_KEY:
-        return redirect("/research?error=unavailable")
     job_id = await run_in_threadpool(queue_job, account.id, question)
     if job_id is None:
         return redirect("/research?error=limit")

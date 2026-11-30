@@ -40,8 +40,7 @@ def main():
                 time.sleep(0.5)
         else:
             raise RuntimeError("API readiness timed out")
-        if os.getenv("SCRAPINGDOG_API_KEY"):
-            processes.append(subprocess.Popen([sys.executable, "research_worker.py"], cwd=API))
+        processes.append(subprocess.Popen([sys.executable, "research_worker.py"], cwd=API))
         web_environment = {
             "PATH": os.environ.get("PATH", ""), "NODE_ENV": "production",
             "PORT": os.environ.get("PORT", "8080"), "HOSTNAME": "0.0.0.0",
