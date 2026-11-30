@@ -13,7 +13,7 @@ h1 { font-size: clamp(2.65rem, 6vw, 5.25rem); font-weight: 600; }
 h2 { font-size: clamp(1.55rem, 3vw, 2.55rem); font-weight: 570; }
 h3 { font-size: 1.35rem; font-weight: 570; }
 p { color: var(--muted); }
-a { color: var(--accent); text-underline-offset: .22em; text-decoration-thickness: 1px; }
+a { color: var(--accent); text-decoration: none; }
 a:hover { color: var(--accent-hover); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 ul { padding: 0; margin: 0; list-style: none; }
@@ -25,7 +25,7 @@ ul { padding: 0; margin: 0; list-style: none; }
 .site-header nav, .account-actions { display: flex; align-items: center; gap: clamp(.65rem, 3vw, 1.8rem); }
 .site-header nav a { color: var(--ink); font-weight: 550; text-decoration: none; white-space: nowrap; }
 .site-header nav .nav-account { color: var(--accent); }
-.site-header nav a:hover { text-decoration: underline; }
+.site-header nav a:hover { background: var(--surface-muted); }
 .site-footer { margin-top: auto; border-top: 1px solid var(--line); color: var(--muted); }
 .footer-inner { min-height: 5.5rem; font-size: .9rem; }
 .home-page { padding-top: 1.35rem; }
@@ -518,3 +518,21 @@ time, .directory-count { font-family: var(--font-geist-mono), monospace; font-va
 }
 .profile-dossier .profile-source-ref { padding-inline: .18rem; border-radius: .25rem; }
 .profile-dossier .profile-relations a:hover { text-decoration: none; color: var(--accent); }
+
+.discovery-record-link { display: inline-flex; align-items: baseline; gap: .35rem; color: var(--ink); overflow-wrap: anywhere; }
+.discovery-record-link svg { flex: none; color: var(--accent); align-self: center; }
+.discovery-record-link:hover { color: var(--accent); }
+.dash-suggestions a, .discovery-toolbar a, .discovery-chips a {
+  color: var(--ink); background: var(--surface); border-radius: 999px;
+}
+.dash-suggestions a:hover, .discovery-toolbar a:hover, .discovery-chips a:hover {
+  border-color: var(--accent); background: var(--accent-wash);
+}
+.dash-section-heading > a, .dash-prompt {
+  border: 1px solid var(--line); border-radius: var(--radius); padding: .35rem .65rem;
+}
+.dash-section-heading > a:hover, .dash-prompt:hover {
+  border-color: var(--accent); background: var(--accent-wash); color: var(--ink);
+}
+.dash-prompt { padding: .65rem .75rem; }
+.dash-empty-action { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; margin-top: .8rem; }

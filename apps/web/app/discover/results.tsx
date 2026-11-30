@@ -42,7 +42,10 @@ export function DiscoveryResults({ items, view, projects, csrf }: {
         </select>
         <Button type="submit" size="compact" disabled={!selected.length}>Add to project</Button>
       </div>}
-      {csrf && !projects.length && <p><Link href="/projects#new-project">Create a project</Link> to shortlist profiles.</p>}
+      {csrf && !projects.length && <div className="discovery-selection">
+        <Button asChild variant="secondary" size="compact"><Link href="/projects#new-project">Create a project</Link></Button>
+        <p>Save profiles to a shortlist.</p>
+      </div>}
       {view === "cards" ? <ul className="directory-list">
         {items.map((item, index) => <li key={item.id}>
           <small><span className="kind-label">{item.kind}</span>{[item.location, item.sector].filter(Boolean).map((label) => ` · ${label}`)}</small>
@@ -61,7 +64,9 @@ export function DiscoveryResults({ items, view, projects, csrf }: {
             <th scope="col">Location</th><th scope="col">Checked sources</th><th scope="col">Preview</th></tr></thead>
           <tbody>{items.map((item, index) => <tr key={item.id}>
             {canSave && <td>{checkbox(item)}</td>}
-            <th scope="row"><Link href={`/entities/${item.id}`}>{item.name}</Link>{item.event_starts_on && <small><time dateTime={item.event_starts_on}>{item.event_starts_on}</time></small>}</th>
+            <th scope="row"><Link className="discovery-record-link" href={`/entities/${item.id}`}>
+              <span>{item.name}</span><ArrowUpRight size={14} aria-hidden="true" />
+            </Link>{item.event_starts_on && <small><time dateTime={item.event_starts_on}>{item.event_starts_on}</time></small>}</th>
             <td>{item.kind}</td><td>{item.sector || "—"}</td><td>{item.location || "—"}</td><td>{item.source_count ?? 0}</td><td>{actions(item, index)}</td>
           </tr>)}</tbody>
         </table>
@@ -71,7 +76,7 @@ export function DiscoveryResults({ items, view, projects, csrf }: {
       <header><h2 id="preview-profile-title">{profile.name}</h2><Button variant="ghost" aria-label="Close preview" autoFocus onClick={() => dialog.current?.close()}><X size={20} /></Button></header>
       <p>{[profile.kind, profile.sector, profile.location].filter(Boolean).join(" · ")}</p>
       <p>{profile.summary}</p>
-      <Link href={`/entities/${profile.id}#evidence-heading`} onClick={() => dialog.current?.close()}>{profile.source_count ?? 0} checked sources</Link>
+      <Button asChild variant="secondary"><Link href={`/entities/${profile.id}#evidence-heading`} onClick={() => dialog.current?.close()}>{profile.source_count ?? 0} checked sources</Link></Button>
       <Button asChild><Link href={`/entities/${profile.id}`} onClick={() => dialog.current?.close()}>Open full profile <ArrowUpRight size={16} aria-hidden="true" /></Link></Button>
       <footer>
         <Button variant="secondary" disabled={index === 0} onClick={() => setIndex(index - 1)}><ArrowLeft size={16} aria-hidden="true" /> Previous</Button>

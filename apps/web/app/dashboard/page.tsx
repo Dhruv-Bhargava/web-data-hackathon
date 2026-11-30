@@ -113,7 +113,10 @@ export default async function Dashboard({ searchParams }: {
           <section className="dash-panel">
             <div className="dash-section-heading"><h2>Your projects</h2><Link href="/projects">All projects <ArrowRight size={15} aria-hidden="true" /></Link></div>
             {projects?.length ? <ul className="dash-list">{projects.slice(0, 4).map(({ id, name }) => <li key={id}><Link href={`/projects?id=${id}`}>{name}<ArrowUpRight size={16} aria-hidden="true" /></Link></li>)}</ul>
-              : projects ? <p><Link href="/projects#new-project">Create a project</Link> to build your first shortlist.</p> : <p>Projects are temporarily unavailable.</p>}
+              : projects ? <div className="dash-empty-action">
+                <p>Build your first shortlist.</p>
+                <Button asChild variant="secondary" size="compact"><Link href="/projects#new-project">Create a project</Link></Button>
+              </div> : <p>Projects are temporarily unavailable.</p>}
           </section>
           {!!account.ecosystems.length && <section className="dash-panel">
             <div className="dash-section-heading"><h2>Your ecosystems</h2></div>
