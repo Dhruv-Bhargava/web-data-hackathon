@@ -19,12 +19,12 @@ function apiUrl(action: string) {
   return new URL(`/account-api/${action}`, process.env.API_BASE_URL ?? "http://127.0.0.1:8016");
 }
 
-export async function accountStatus(): Promise<{ configured: boolean; origin: string | null }> {
+export async function accountStatus(): Promise<{ providers: string[]; origin: string | null }> {
   try {
     const result = await fetch(apiUrl("status"), { cache: "no-store", signal: AbortSignal.timeout(5000) });
     if (result.ok) return await result.json();
   } catch {}
-  return { configured: false, origin: null };
+  return { providers: [], origin: null };
 }
 
 export async function getAccount(): Promise<Account | null> {

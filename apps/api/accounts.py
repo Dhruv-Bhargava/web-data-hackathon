@@ -1,11 +1,9 @@
 import json
-import os
 import secrets
 from urllib.parse import urlsplit
 from uuid import uuid4
 
 from authlib.integrations.base_client import OAuthError
-from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, FastAPI, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from httpx import HTTPError
@@ -16,36 +14,17 @@ from starlette.concurrency import run_in_threadpool
 from starlette.middleware.sessions import SessionMiddleware
 
 from database import Session
+from identity import APP_ORIGIN, ENABLED, SESSION_SECRET, oauth, provider_subject, providers
 from models import Account, Ecosystem, FounderClaim
 
 ROLES = {"researcher", "organizer", "founder"}
 GOALS = {"research", "connect", "organize", "list", "events", "alumni", "explore"}
-ISSUER = os.getenv("OIDC_ISSUER_URL", "").strip()
-CLIENT_ID = os.getenv("OIDC_CLIENT_ID", "")
-CLIENT_SECRET = os.getenv("OIDC_CLIENT_SECRET", "")
-SESSION_SECRET = os.getenv("SESSION_SECRET", "")
-APP_ORIGIN = os.getenv("APP_BASE_URL", "http://localhost:3000").rstrip("/")
-DEVELOPMENT = os.getenv("APP_ENV", "development") == "development"
-CONFIGURED = bool(
-    ISSUER.startswith("https://") and CLIENT_ID and CLIENT_SECRET and len(SESSION_SECRET) >= 32
-    and (APP_ORIGIN.startswith("https://") or (
-        DEVELOPMENT and urlsplit(APP_ORIGIN).hostname in {"localhost", "127.0.0.1"}
-    ))
-)
-
-oauth = OAuth()
-if CONFIGURED:
-    oauth.register(
-        "provider", client_id=CLIENT_ID, client_secret=CLIENT_SECRET,
-        server_metadata_url=ISSUER.rstrip("/") + "/.well-known/openid-configuration",
-        client_kwargs={"scope": "openid profile email", "code_challenge_method": "S256"},
-    )
 router = APIRouter(prefix="/account-api")
 
 
 def setup_accounts(app: FastAPI):
     app.add_middleware(
-        SessionMiddleware, secret_key=SESSION_SECRET if CONFIGURED else secrets.token_urlsafe(32),
+        SessionMiddleware, secret_key=SESSION_SECRET if ENABLED else secrets.token_urlsafe(32),
         session_cookie="node0_session", max_age=60 * 60 * 8,
         same_site="lax", https_only=APP_ORIGIN.startswith("https://"),
     )
@@ -112,29 +91,30 @@ async def authorized_form(request):
 
 @router.get("/status")
 def status():
-    return {"configured": CONFIGURED, "origin": APP_ORIGIN if CONFIGURED else None}
+    return {"providers": list(providers), "origin": APP_ORIGIN if providers else None}
 
 
 @router.get("/start")
-async def start(request: Request, role: str = "", goals: str = ""):
+async def start(request: Request, role: str = "", goals: str = "", provider: str = ""):
     chosen = sorted(set(goals.split(",")))
     if role not in ROLES or not set(chosen) <= GOALS:
         return redirect("/onboarding")
-    if not CONFIGURED:
+    provider = provider or ("oidc" if "oidc" in providers else "")
+    if provider not in providers:
         raise HTTPException(503, "Sign-in has not been configured.")
     state = secrets.token_urlsafe(32)
-    request.session["intent"] = {"role": role, "goals": chosen, "state": state}
+    request.session["intent"] = {"role": role, "goals": chosen, "state": state, "provider": provider}
     try:
-        return await oauth.provider.authorize_redirect(
+        return await oauth.create_client(provider).authorize_redirect(
             request, APP_ORIGIN + "/account-api/callback", state=state,
         )
     except (OAuthError, HTTPError):
         return redirect("/onboarding?error=sign-in")
 
 
-def save_account(info, intent):
+def save_account(issuer, subject, intent):
     values = {
-        "id": str(uuid4()), "issuer": ISSUER, "subject": info["sub"],
+        "id": str(uuid4()), "issuer": issuer, "subject": subject,
         "role": intent["role"], "portal": portal_for(intent["goals"]),
         "goals": json.dumps(intent["goals"]),
     }
@@ -149,18 +129,16 @@ def save_account(info, intent):
 @router.get("/callback")
 async def callback(request: Request):
     intent = request.session.get("intent")
-    if not CONFIGURED or not intent or request.query_params.get("state") != intent["state"]:
+    provider = intent.get("provider") if intent else None
+    if provider not in providers or request.query_params.get("state") != intent["state"]:
         return redirect("/onboarding?error=sign-in")
     try:
-        token = await oauth.provider.authorize_access_token(request)
-        request.session.pop("intent", None)
+        subject = await provider_subject(provider, request)
     except (OAuthError, HTTPError, JoseError, ValueError):
         return redirect("/onboarding?error=sign-in")
-    info = token.get("userinfo") or {}
-    subject = info.get("sub")
-    if info.get("iss") != ISSUER or not isinstance(subject, str) or not 0 < len(subject) <= 255:
+    if not subject:
         return redirect("/onboarding?error=sign-in")
-    account_id = await run_in_threadpool(save_account, info, intent)
+    account_id = await run_in_threadpool(save_account, providers[provider], subject, intent)
     request.session.clear()
     request.session.update(account=account_id, csrf=secrets.token_urlsafe(32))
     return redirect(next_page(portal_for(intent["goals"]), intent["goals"], intent["role"]))

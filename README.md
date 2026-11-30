@@ -60,3 +60,5 @@ Onboarding uses the three roles and seven purposes. When several purposes are se
 The student portal is selected by interest in alumni discovery. Founder claims are evidence submissions with pending review status. The public directory is available to guests. Sign-in requires a configured OIDC provider.
 
 Use OPENROUTER_API_KEY and SCRAPINGDOG_API_KEY for the planned research integrations. The template sets the OpenRouter base URL and derives AI_API_KEY from OPENROUTER_API_KEY. Leave AI_MODEL blank until you choose a model. The Google and GitHub client variables are reserved for direct login adapters. The current sign-in flow reads the OIDC variables above.
+
+Google and GitHub sign-in are enabled when their respective CLIENT_ID and CLIENT_SECRET settings are present and SESSION_SECRET and APP_BASE_URL are valid. Register APP_BASE_URL plus /account-api/callback in each provider’s application. Accounts are keyed to their provider and immutable provider identifier. Signing in through two providers creates separate accounts.

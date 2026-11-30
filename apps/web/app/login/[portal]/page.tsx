@@ -23,7 +23,7 @@ export default async function Portal({
   if (route.portal !== intent.portal) redirect(`/login/${intent.portal}?${intentQuery(intent)}`);
   const [title, description] = portals[intent.portal];
   const status = await accountStatus();
-  const signIn = new URLSearchParams({ role: intent.role, goals: intent.goals.join(",") });
+  const providerNames: Record<string, string> = { google: "Google", github: "GitHub", oidc: "your organization" };
   return (
     <main id="main-content" className="setup-page">
       <div className="setup-layout">
@@ -37,8 +37,14 @@ export default async function Portal({
       <ul className="selected-goals">
         {goals.filter(([key]) => intent.goals.includes(key)).map(([key, label]) => <li key={key}>{label}</li>)}
       </ul>
-      {status.configured && status.origin ? (
-        <a className="action-link" href={`${status.origin}/account-api/start?${signIn}`}>Sign in securely</a>
+      {status.providers.length > 0 && status.origin ? (
+        <div className="account-actions">
+          {status.providers.map((provider) => (
+            <a className="action-link" key={provider} href={`${status.origin}/account-api/start?${new URLSearchParams({
+              role: intent.role, goals: intent.goals.join(","), provider,
+            })}`}>Continue with {providerNames[provider] ?? provider}</a>
+          ))}
+        </div>
       ) : <p className="notice" role="status">Sign-in is unavailable right now. You can still browse the directory.</p>}
       <p><Link href={`/onboarding?edit=1&${intentQuery(intent)}`}>Change answers</Link></p>
         </section>
