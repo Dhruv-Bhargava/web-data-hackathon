@@ -69,7 +69,6 @@ textarea { resize: vertical; }
 .directory-list li:hover, .directory-list li:focus-within { border-color: var(--accent); }
 .directory-list h2 { font-size: 1.35rem; margin: .45rem 0; }
 .directory-list h2 a { color: var(--ink); text-decoration: none; }
-.directory-list h2 a::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius); }
 .directory-list h2 a:hover { color: var(--accent); }
 .directory-list small { color: var(--muted); text-transform: capitalize; }
 .pagination { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem; margin-top: 1rem; }
@@ -259,7 +258,6 @@ time, .directory-count { font-family: var(--font-geist-mono), monospace; font-va
 .directory-filter h2 { font-size: 1.25rem; }
 .directory-list li { display: flex; flex-direction: column; gap: .52rem; padding: 1.3rem; }
 .kind-label { display: inline-block; padding: .15rem .5rem; border-radius: .4rem; background: var(--accent-wash); color: var(--accent); }
-.profile-link { order: 1; margin-top: auto; padding-top: .4rem; color: var(--accent); font-size: .88rem; font-weight: 650; }
 .profile-heading > p:not(.eyebrow) { margin: .75rem 0 1.15rem; }
 .profile-page .account-form h2 { margin: 0; }
 .profile-facts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }

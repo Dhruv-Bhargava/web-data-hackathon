@@ -54,7 +54,7 @@ export function DiscoveryResults({ items, view, projects, csrf }: {
           {item.event_starts_on && <p><time dateTime={item.event_starts_on}>{item.event_starts_on}</time>
             {item.event_ends_on && item.event_ends_on !== item.event_starts_on && <> to <time dateTime={item.event_ends_on}>{item.event_ends_on}</time></>}</p>}
           <div className="discovery-result-actions">{checkbox(item)}{actions(item, index)}
-            <Link className="profile-link" href={`/entities/${item.id}`} aria-label={`View profile: ${item.name}`}>View profile</Link>
+            <Button asChild variant="secondary" size="compact"><Link href={`/entities/${item.id}`} aria-label={`View profile: ${item.name}`}>View profile</Link></Button>
           </div>
         </li>)}
       </ul> : <div className="discovery-table-wrap" tabIndex={0} role="region" aria-label="Scrollable directory table">
