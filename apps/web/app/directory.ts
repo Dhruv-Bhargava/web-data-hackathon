@@ -15,9 +15,9 @@ export async function directoryRequest(path: string, query?: URLSearchParams) {
   const url = new URL(path, base);
   if (query) url.search = query.toString();
   const cacheable = process.env.NODE_ENV === "production" && !query &&
-    (path.startsWith("/api/v1/entities/") || path === "/api/v1/analytics");
+    (path.startsWith("/api/v1/entities/") && !path.endsWith("/news") || path === "/api/v1/analytics");
   return fetch(url, {
     ...(cacheable ? { next: { revalidate: 60 } } : { cache: "no-store" as const }),
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(path.endsWith("/news") ? 16000 : 5000),
   }).catch(() => null);
 }

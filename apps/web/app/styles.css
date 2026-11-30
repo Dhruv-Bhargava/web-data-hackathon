@@ -535,3 +535,5 @@ time, .directory-count { font-family: var(--font-geist-mono), monospace; font-va
 .dash-prompt { padding: .65rem .75rem; }
 .dash-empty-action { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; margin-top: .8rem; }
 .research-source-group { display: block; padding: .65rem .75rem; }
+.pagination { flex-wrap: wrap; align-items: center; }
+.pagination a[aria-current="page"] { background: var(--accent-wash); border-color: var(--accent); color: var(--ink); }

@@ -159,6 +159,13 @@ export default async function Discover({
             {(page > 1 || results.offset + results.limit < results.total) && (
               <nav aria-label="Results pages" className="pagination">
                 {page > 1 && <Link href={href({ page: String(page - 1) })}>Previous page</Link>}
+                {[...new Set([1, page - 1, page, page + 1, Math.ceil(results.total / limit)])]
+                  .filter((number) => number > 0 && number <= Math.ceil(results.total / limit))
+                  .sort((a, b) => a - b).map((number, index, pages) => <span key={number}>
+                    {index > 0 && number - pages[index - 1] > 1 && <span aria-hidden="true">… </span>}
+                    <Link prefetch={false} href={href({ page: String(number) })} aria-label={`Page ${number}`}
+                      aria-current={number === page ? "page" : undefined}>{number}</Link>
+                  </span>)}
                 {results.offset + results.limit < results.total && <Link href={href({ page: String(page + 1) })}>Next page</Link>}
               </nav>
             )}

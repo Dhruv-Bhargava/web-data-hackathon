@@ -17,7 +17,7 @@ from accounts import authorized_form
 from database import Session
 from models import Claim, EnrichmentSnapshot, Entity, Relationship, Role, Source
 from research import SCRAPINGDOG_KEY
-from research_worker import ProviderFailure, provider_get
+from research_worker import ProviderFailure, provider_get, structured_rows
 
 router = APIRouter()
 CHANNEL = "profile_enrichment"
@@ -82,17 +82,19 @@ def profile_state(db, entity):
     identifiers = {slug for url in urls if (slug := linkedin_id(url, prefix))}
     slug = next(iter(identifiers)) if len(identifiers) == 1 else None
     saved = db.get(EnrichmentSnapshot, (entity.id, CHANNEL))
-    if saved and (not slug or not saved.results or saved.results[0].get("profile_id") != slug):
+    if saved and (not saved.results or (identifiers and saved.results[0].get("profile_id") != slug)):
         saved = None
+    if company and not identifiers and saved:
+        slug = saved.results[0].get("profile_id")
     return company, slug, saved
 
 
 def view_state(state):
     if state is None:
         return None
-    _, slug, saved = state
+    company, slug, saved = state
     return {
-        "available": bool(slug),
+        "available": bool(slug or company and SCRAPINGDOG_KEY),
         "configured": bool(SCRAPINGDOG_KEY or os.getenv("ENRICHMENT_API_KEY", "").strip()),
         "updated_at": saved.fetched_at if saved else None,
         "provider": saved.results[0].get("provider", "EnrichmentAPI") if saved else None,
@@ -140,6 +142,17 @@ def structured_profile(data, company, source):
             sections.append({"title": title, "fields": list(facts), "entries": list(entries)})
 
     if company:
+        data = dict(data)
+        aliases = {"about": r"description|company_description", "founded": r"founded_year|year_founded",
+                   "headquarters": r"hq|location", "employee_count": r"employees_count|headcount",
+                   "website": r"company_website|website_url", "specialties": r"specialities|specializations"}
+        for field, pattern in aliases.items():
+            if not text_value(data.get(field)):
+                value = next((value for key, value in data.items()
+                              if re.fullmatch(pattern, re.sub(r"[^a-z0-9]+", "_", key.casefold()))
+                              and text_value(value)), None)
+                if value is not None:
+                    data[field] = value
         add("Company overview", fields(data, (
             ("tagline", "Tagline"), ("about", "About"), ("industry", "Industry"),
             ("industries", "Industries"), ("company_size", "Company size"),
@@ -195,9 +208,36 @@ def scrapingdog_profile(company, slug):
     return data
 
 
-def retrieve_scrapingdog(company, slug):
+def company_key(value):
+    return re.sub(r"[\W_]+", "", re.sub(r"(?:\s+(?:private|pvt\.?|limited|ltd\.?|llp))+$", "", value.casefold().strip()))
+
+
+def discover_company(entity):
+    query = " ".join(re.sub(r'[^\w &.-]', " ", entity.name).split())
+    with httpx.Client(timeout=httpx.Timeout(18, connect=6)) as client:
+        results = structured_rows(client, "/google", {"query": f'"{query}" {entity.location} site:linkedin.com/company', "country": "in"},
+                                  "organic_results", "organic_data")
+    candidates = set()
+    for result in results[:10]:
+        slug = linkedin_id(result.get("link"), "company") or linkedin_id(result.get("redirect_link"), "company")
+        title = re.sub(r"\s+[|–—-]\s+LinkedIn\s*$", "", str(result.get("title") or ""), flags=re.I)
+        if slug and company_key(entity.name) in {company_key(title), company_key(slug)}:
+            candidates.add(slug)
+    return next(iter(candidates)) if len(candidates) == 1 else None
+
+
+def retrieve_scrapingdog(company, slug, expected=None):
     prefix = "company" if company else "in"
-    return structured_profile(scrapingdog_profile(company, slug), company, f"https://www.linkedin.com/{prefix}/{slug}/")
+    data = scrapingdog_profile(company, slug)
+    if expected:
+        name = text_value(data.get("company_name") or data.get("name"))
+        locality = re.split(r"[,;]", expected.location)[0].strip().casefold()
+        places = " ".join(text_value(data.get(key)) for key in ("location", "headquarters")).casefold()
+        if company_key(name) != company_key(expected.name) or not locality or not re.search(
+            r"(?<!\w)" + re.escape(locality) + r"(?!\w)", places
+        ):
+            raise HTTPException(422, "The LinkedIn match could not be verified against the company name and location.")
+    return structured_profile(data, company, f"https://www.linkedin.com/{prefix}/{slug}/")
 
 
 def retrieve(company, slug, key):
@@ -240,21 +280,29 @@ def enrich(entity_id):
         if not locked:
             raise HTTPException(409, "Enrichment is already running for this profile. Try again shortly.")
         state = profile_state(db, entity)
-        if not state or not state[1]:
+        if not state or not (state[1] or state[0] and SCRAPINGDOG_KEY):
             raise HTTPException(422, "A source-checked LinkedIn profile is required.")
         company, slug, saved = state
         cached = view_state(state)
         if cached["fresh"]:
             return cached
+        discovered = company and not slug
+        if discovered:
+            try:
+                slug = discover_company(entity)
+            except ProviderFailure:
+                raise HTTPException(502, "LinkedIn discovery is temporarily unavailable.") from None
+            if not slug:
+                raise HTTPException(422, "No unambiguous LinkedIn company match was found.")
         key = os.getenv("ENRICHMENT_API_KEY", "").strip()
         if not SCRAPINGDOG_KEY and not key:
             raise HTTPException(503, "Profile enrichment is not configured.")
         if SCRAPINGDOG_KEY:
             try:
-                sections = retrieve_scrapingdog(company, slug)
+                sections = retrieve_scrapingdog(company, slug, entity if discovered else None)
                 provider = "Scrapingdog"
             except HTTPException:
-                if not key:
+                if not key or discovered:
                     raise
                 sections = retrieve(company, slug, key)
                 provider = "EnrichmentAPI"

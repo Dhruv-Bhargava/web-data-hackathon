@@ -8,5 +8,6 @@ export async function CompanyAnalyticsSection({ id, name }: { id: string; name: 
     getAccount().catch(() => null),
   ]);
   const initial: AnalyticsState | null = response?.ok ? await response.json() : null;
+  if (!initial?.report && !initial?.configured) return null;
   return <CompanyAnalytics entityId={id} company={name} initial={initial} csrf={account?.csrf} />;
 }

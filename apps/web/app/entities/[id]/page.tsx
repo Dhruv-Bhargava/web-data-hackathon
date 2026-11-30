@@ -1,4 +1,5 @@
 import { CompanyAnalyticsSection } from "./company-analytics-section";
+import { CompanyNews } from "./news";
 import { ProfileSourceLink } from "./source-link";
 import { ProfileEnrichment, type Enrichment } from "./profile-enrichment";
 import { GrowthHistory, type GrowthEvent } from "./growth";
@@ -64,7 +65,9 @@ async function ProfileShortlist({ csrf, entityId }: { csrf: string; entityId: st
   </form>;
 }
 
-export default async function EntityProfile({ params }: { params: Promise<{ id: string }> }) {
+export default async function EntityProfile({ params, searchParams }: {
+  params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }>;
+}) {
   const { id } = await params;
   const [response, account] = await Promise.all([
     directoryRequest(`/api/v1/entities/${encodeURIComponent(id)}`), getAccount().catch(() => null),
@@ -74,6 +77,9 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
 
   const entity: Profile = await response.json();
   const startup = entity.kind === "startup";
+  const newsTab = startup && (await searchParams).tab === "news";
+  const contacts = entity.evidence.filter((item) => item.field === "professional_contact");
+  const hasContact = contacts.length > 0 || entity.social_profiles.length > 0;
   const person = entity.kind === "person";
   const founder = person && entity.roles.includes("founder");
   const relatedHeading = entity.roles.includes("ecosystem") ? "Explore the ecosystem" : person ? "Companies and affiliations" : "Related profiles";
@@ -92,15 +98,13 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
     (fields as readonly string[]).includes(item.field)));
   const sections = [
     ["overview-heading", "Overview"], ...visibleGroups.map(([id, label]) => [id, label]),
-    ...(startup ? [["analytics-heading", "Company analytics"]] : []),
     ...(entity.growth?.length ? [["growth-timeline", "Company evolution"]] : []),
     ...(entity.founders.length ? [["founders-heading", "Founding team"]] : []),
     ...(entity.related.length ? [["related-heading", relatedHeading]] : []),
-    ...(entity.kind !== "event" ? [["contact-heading", "Contact"]] : []), ["evidence-heading", "Sources"],
+    ...(hasContact ? [["contact-heading", "Contact"]] : []), ["evidence-heading", "Sources"],
   ];
   const foundingCompanies = entity.related.filter((item) => ["founder_of", "founded", "cofounder_of", "cofounder_cto_of"].includes(item.relationship));
   const factLink = (index: number) => <a className="profile-source-ref" href={`#source-${index + 1}`} aria-label={`See checked source ${index + 1}`}>[{index + 1}]</a>;
-  const contacts = entity.evidence.filter((item) => item.field === "professional_contact");
   const Icon = person ? UserRound : Building2;
 
   return (
@@ -125,7 +129,7 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
             <input type="hidden" name="entity_id" value={entity.id} />
             <Button type="submit" variant="secondary">Bookmark</Button>
           </form>}
-          <Button asChild variant="secondary"><a href="#evidence-heading">{entity.source_count ?? new Set(entity.evidence.map((item) => item.url)).size} checked sources</a></Button>
+          {!newsTab && <Button asChild variant="secondary"><a href="#evidence-heading">{entity.source_count ?? new Set(entity.evidence.map((item) => item.url)).size} checked sources</a></Button>}
           {startup && <Button asChild variant="secondary"><Link href={`/compare?${new URLSearchParams({ left: entity.id })}`}>Compare</Link></Button>}
           {startup && <Button asChild variant="secondary"><Link href={account ? `/claim-company?${new URLSearchParams({ company: entity.name })}` : "/onboarding?edit=1&role=founder&goal=list"}>Claim company</Link></Button>}
         </div>
@@ -133,6 +137,15 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
           <ProfileShortlist csrf={account.csrf} entityId={entity.id} />
         </Suspense>}
       </header>
+      {startup && <nav className="profile-sections" aria-label="Company profile tabs">
+        <Button asChild variant={newsTab ? "secondary" : "primary"} size="compact">
+          <Link href={`/entities/${entity.id}`} aria-current={!newsTab ? "page" : undefined}>Profile</Link>
+        </Button>
+        <Button asChild variant={newsTab ? "primary" : "secondary"} size="compact">
+          <Link prefetch={false} href={`/entities/${entity.id}?tab=news`} aria-current={newsTab ? "page" : undefined}>Latest news</Link>
+        </Button>
+      </nav>}
+      {newsTab ? <Suspense fallback={<p role="status">Loading company news…</p>}><CompanyNews id={entity.id} /></Suspense> : <>
       <nav className="profile-sections" aria-label="Profile sections">
         {sections.map(([id, label]) => <Button key={id} asChild variant="secondary" size="compact"><a href={`#${id}`}>{label}</a></Button>)}
       </nav>
@@ -166,12 +179,12 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
           </section>}
         </div>
         <aside className="profile-stack" aria-label="Contact and evidence">
-          {entity.kind !== "event" && <section className="profile-panel" aria-labelledby="contact-heading">
+          {hasContact && <section className="profile-panel" aria-labelledby="contact-heading">
             <h2 id="contact-heading">Professional contact</h2>
             {contacts.length ? <ul className="profile-relations">{contacts.map((item) => <li key={item.url}>
               <p>{item.value} {factLink(entity.evidence.indexOf(item))}</p><ProfileSourceLink href={item.url}>{item.title}</ProfileSourceLink>
               {item.checked_on && <small>Checked <time dateTime={item.checked_on}>{item.checked_on}</time></small>}
-            </li>)}</ul> : <p>No checked public professional contact is available.</p>}
+            </li>)}</ul> : null}
             {!!entity.social_profiles.length && <ul className="profile-relations">{entity.social_profiles.map((item) => <li key={item.url}>
               <ProfileSourceLink href={item.url}>{item.channel === "linkedin" ? "LinkedIn" : item.channel === "x" ? "X" : item.channel === "instagram" ? "Instagram" : item.title}</ProfileSourceLink>
               <small>Retrieved <time dateTime={item.fetched_at}>{item.fetched_at.slice(0, 10)}</time></small>
@@ -191,6 +204,7 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
           </section>
         </aside>
       </div>
+      </>}
     </main>
   );
 }
