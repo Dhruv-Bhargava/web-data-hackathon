@@ -1,6 +1,6 @@
 import json
 import secrets
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit
 from uuid import uuid4
 
 from authlib.integrations.base_client import OAuthError
@@ -96,7 +96,13 @@ def status():
 
 def intended_destination(value):
     allowed = {"/", "/dashboard", "/projects", "/research", "/ecosystems/new", "/claim-company"}
-    return value if value in allowed else "/"
+    if value in allowed:
+        return value
+    if value.startswith("/research?q=") and len(value) <= 4800:
+        query = parse_qsl(value.partition("?")[2])
+        if len(query) == 1 and query[0][0] == "q" and 0 < len(query[0][1]) <= 370:
+            return "/research?" + urlencode(query)
+    return "/"
 
 
 @router.get("/start")

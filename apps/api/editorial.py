@@ -5,6 +5,10 @@ RVCF = "https://rvcf.org/about.php"
 ISTART = "https://istart.rajasthan.gov.in/pages/istart"
 DOG = "https://www.scrapingdog.com/about/"
 FACTS = {
+    "hackingly": ("https://www.hackingly.in/", "Hackingly official website", {
+        "website": "hackingly.in",
+        "product": "Lists hackathons, bootcamps, workshops, internships and jobs.",
+    }),
     "saas-dekho": (ROSTER, "AIC-MUJ startup roster", {
         "product": "Software discovery and comparison for business buyers.",
         "customers": "Businesses evaluating software subscriptions.",
