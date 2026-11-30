@@ -79,3 +79,11 @@ Company pages cover the product, customers, founders, milestones and published s
 The AI Discovery Assistant at /research supports startup, investor, partner and founder discovery. It ranks published candidates by evidence and search terms, uses live search when directory coverage is thin and credentials are configured, and asks OpenRouter for a cited relevance assessment. It can return source excerpts when synthesis is unavailable. Signed-in users can save directory candidates to their private project shortlist and prepare invitations from the project.
 
 All three sign-in portals also support email and password registration. Passwords are hashed and attempts are rate-limited. Email registration is separate from Google and GitHub identities and currently has no email verification or password reset. Use the configured APP_BASE_URL for sign-in.
+
+## Company analytics
+
+Set `SCRAPINGDOG_API_KEY` and `GEMINI_API_KEY` in the backend's ignored root `.env` or the host secret store. `GEMINI_MODEL` is optional and defaults to `gemini-3.5-flash-lite`. Restart the API after changing settings.
+
+Open a published company profile and sign in to generate or refresh its report. Saved reports are publicly readable and are reused for 24 hours. A global limit of eight refresh attempts per rolling day and a five-minute per-company cooldown cover both successful and failed requests. The API uses the existing PostgreSQL enrichment snapshot table.
+
+Financial and workforce values require explicit figures and units in cited evidence. Charts keep currencies separate, use dated disclosures for funding history, and show unavailable data where evidence is missing. The peer radar derives relative ranks from reported metrics. Gemini commentary and SWOT assessments are shown with their source references.

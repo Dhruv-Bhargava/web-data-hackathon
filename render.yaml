@@ -24,6 +24,8 @@ services:
         sync: false
       - key: SCRAPINGDOG_API_KEY
         sync: false
+      - key: GEMINI_API_KEY
+        sync: false
       - key: OPENROUTER_API_KEY
         sync: false
       - key: AI_BASE_URL
