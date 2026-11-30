@@ -1,19 +1,22 @@
 import Link from "next/link";
-import { accountStatus } from "../account";
+import { redirect } from "next/navigation";
+import { accountStatus, getAccount } from "../account";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Notice } from "../ui/notice";
 import { SetupGraph } from "../onboarding/graph";
+import { accountDestination } from "../intent";
 
-const destinations = ["/", "/projects", "/research", "/ecosystems/new", "/claim-company"];
 const names: Record<string, string> = { google: "Google", github: "GitHub", oidc: "your organization" };
 
 export default async function Login({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const values = await searchParams;
-  const target = typeof values.next === "string" && destinations.includes(values.next) ? values.next : "/";
+  const target = accountDestination(values.next);
   const register = values.mode === "register";
+  const account = await getAccount();
+  if (account) redirect(account.onboarding_pending ? `/onboarding?${new URLSearchParams({ next: target })}` : target);
   const status = await accountStatus();
   const error = values.email_error ?? values.error;
   const message = error === "limited" ? "Too many attempts. Try again in 15 minutes."

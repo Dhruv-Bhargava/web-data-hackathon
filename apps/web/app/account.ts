@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { cache } from "react";
 
 const sessionCookie = "node0_session";
 const allowedActions: Record<string, string[]> = {
@@ -11,6 +12,7 @@ type Account = {
   portal: "student" | "general" | "founder";
   goals: string[];
   csrf: string;
+  onboarding_pending: boolean;
   profile?: { name?: string; affiliation?: string; designation?: string; location?: string; roles?: string[]; interests?: string[] };
   ecosystems: { id: string; name: string; description: string }[];
   claims: { company: string; status: string }[];
@@ -28,7 +30,7 @@ export async function accountStatus(): Promise<{ providers: string[]; origin: st
   return { providers: [], origin: null, password: false };
 }
 
-export async function getAccount(): Promise<Account | null> {
+export const getAccount = cache(async (): Promise<Account | null> => {
   const session = (await cookies()).get(sessionCookie);
   if (!session) return null;
   const result = await fetch(apiUrl("me"), {
@@ -39,7 +41,7 @@ export async function getAccount(): Promise<Account | null> {
   if (result.status === 401) return null;
   if (!result.ok) throw new Error("Account service unavailable");
   return result.json();
-}
+});
 
 export async function forwardAccountRequest(request: Request, action: string) {
   if (!allowedActions[request.method]?.includes(action)) {

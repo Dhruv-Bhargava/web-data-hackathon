@@ -9,9 +9,10 @@ import { SetupGraph } from "./graph";
 const steps = ["Role", "Profile", "Purpose"];
 const industries = ["AI", "SaaS", "FinTech", "EdTech", "Healthcare", "Sustainability"];
 
-export function OnboardingForm({ role, selected, editing, submissionError, account }: {
+export function OnboardingForm({ role, selected, editing, submissionError, account, destination }: {
   role?: string | string[]; selected?: string | string[]; editing: boolean; submissionError?: string;
   account?: { csrf: string; profile?: { name?: string; affiliation?: string; designation?: string; location?: string; roles?: string[]; interests?: string[] } } | null;
+  destination?: string;
 }) {
   const router = useRouter();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -70,6 +71,7 @@ export function OnboardingForm({ role, selected, editing, submissionError, accou
         {submissionError && <p role="alert">{submissionError}</p>}
         <form className="setup-form account-form" action={account ? "/account-api/onboarding" : undefined} method="post" onSubmit={advance}>
           {account && step === 2 && <>
+            {destination && <input name="next" value={destination} type="hidden" />}
             {[[ "csrf", account.csrf ], ["name", name], ["affiliation", affiliation], ["designation", designation], ["location", location], ["role", currentRole]].map(([key, value]) => <input key={key} name={key} value={value} type="hidden" />)}
             {extraRoles.filter((role) => role !== currentRole).map((role) => <input key={role} name="role" value={role} type="hidden" />)}
           </>}
