@@ -96,7 +96,9 @@ textarea { resize: vertical; }
 .directory-list h2 a { color: var(--ink); text-decoration: none; }
 .directory-list h2 a:hover { color: var(--accent); }
 .directory-list small { color: var(--muted); text-transform: capitalize; }
-.pagination { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem; margin-top: 1rem; }
+.pagination { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin-top: 1rem; }
+.pagination > span { display: inline-flex; align-items: center; gap: .45rem; }
+.pagination a { display: inline-flex; align-items: center; justify-content: center; min-width: 2.5rem; min-height: 2.5rem; }
 .empty, .notice, [role=alert] { padding: 1rem; background: var(--accent-wash); border-radius: var(--radius); color: var(--ink); }
 .account-page, .profile-page { max-width: 54rem; }
 .account-page > *, .profile-page > * { margin-bottom: 1.05rem; }
@@ -479,6 +481,8 @@ time, .directory-count { font-family: var(--font-geist-mono), monospace; font-va
 .discovery-filters { border: 1px solid var(--line); border-radius: var(--round); background: var(--surface); }
 .discovery-filters > summary { cursor: pointer; font-weight: 650; padding: .85rem 1rem; }
 .discovery-filters .directory-filter { border: 0; border-top: 1px solid var(--line); border-radius: 0 0 var(--round) var(--round); }
+.directory-filter .choice { display: flex; align-items: center; gap: .6rem; grid-column: 1 / -1; min-height: 2rem; cursor: pointer; }
+.directory-filter .choice input { flex: none; width: 1rem; height: 1rem; margin: 0; accent-color: var(--accent); }
 
 /* AI research workspace */
 .research-page { width: min(var(--wrap), calc(100% - 2.5rem)); padding-block: clamp(1.1rem, 3vw, 2.6rem); }
@@ -589,5 +593,4 @@ time, .directory-count { font-family: var(--font-geist-mono), monospace; font-va
 .dash-prompt { padding: .65rem .75rem; }
 .dash-empty-action { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; margin-top: .8rem; }
 .research-source-group { display: block; padding: .65rem .75rem; }
-.pagination { flex-wrap: wrap; align-items: center; }
 .pagination a[aria-current="page"] { background: var(--accent-wash); border-color: var(--accent); color: var(--ink); }
