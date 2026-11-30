@@ -2,18 +2,25 @@
 
 NODE0 helps Jaipur startup ecosystem participants discover people and organisations, verify claims, organise research and prepare outreach. [CONTEXT.md](CONTEXT.md) is the full product specification.
 
+- [One-day release plan](docs/one-day-release-plan.md)
 - [Hackathon scope and acceptance criteria](docs/mvp.md)
 - [Architecture and data model](docs/architecture.md)
+- [Legacy workbook mapping](docs/legacy-import.md)
 
 ## Local development
 
-Use Node.js 24 or newer and Python 3.12 or newer. Run these in two PowerShell terminals from the repository root.
+Use Docker with Compose, Node.js 24 or newer, and Python 3.12 or newer. Run these commands from the repository root in the API terminal.
 
 ```powershell
+docker compose up -d --wait
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r apps/api/requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn main:app --app-dir apps/api --port 8000
+.\.venv\Scripts\python.exe -m alembic -c apps/api/alembic.ini upgrade head
+.\.venv\Scripts\python.exe apps/api/import_discovery.py --seed
+.\.venv\Scripts\python.exe -m uvicorn main:app --app-dir apps/api --port 8016
 ```
+
+In the web terminal, run:
 
 ```powershell
 Set-Location apps/web
@@ -21,14 +28,8 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Open [the directory](http://localhost:3000/discover) or [the interactive API docs](http://127.0.0.1:8000/docs). The web server uses `API_BASE_URL` from `apps/web/.env.local` if configured and defaults to `http://127.0.0.1:8000`. The directory contains fictional fixtures.
+Open [the directory](http://localhost:3000/discover) or [the interactive API docs](http://127.0.0.1:8016/docs). Run `npm.cmd run build` from apps/web for a production build.
 
-Run `npm.cmd run build` in `apps/web` for the production build. The scaffold runs without database credentials.
+The API reads the ignored root .env and uses the Compose database when DATABASE_URL is blank in development. Set APP_ENV and DATABASE_URL through the host's secret store in deployment. The web server defaults to the local API above. To use another API URL, set API_BASE_URL in apps/web/.env.local or in the web process environment. The root .env.example lists planned provider credentials.
 
-If port 8000 is in use, start Uvicorn with `--port 8016` and set `API_BASE_URL=http://127.0.0.1:8016` in `apps/web/.env.local` before starting Next.js.
-
-## Credentials and release plan
-
-Use the ignored root .env for server-side credentials. The tracked .env.example lists the same keys with blank credentials for team setup. Keep real keys out of the repository and out of client-facing environment variables. The current scaffold uses only API_BASE_URL through apps/web/.env.local. Root .env loading and the remaining server integrations are implementation tasks in the release plan.
-
-See the [one-day release plan](docs/one-day-release-plan.md) for the hourly schedule, provider dependencies and release gate.
+To stage the legacy workbooks for review, run the import command with `--workbooks <directory>`. The resulting local review report tracks source rows and publication blockers. The public directory serves only published records, including the source-checked seed set.
