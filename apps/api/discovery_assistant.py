@@ -50,7 +50,7 @@ def directory_candidates(question):
                    Claim.value, Source.url).select_from(Entity).join(Claim, Claim.entity_id == Entity.id)
     query = query.join(Source, Source.id == Claim.source_id).where(
         Entity.published.is_(True), Claim.status == "source_checked",
-        Claim.field.not_in(("professional_contact", "official_profile")),
+        Claim.field.not_in(("professional_contact", "official_profile", "growth_history")),
     )
     if mode == "investors":
         query = query.where(select(Role.entity_id).where(Role.entity_id == Entity.id, Role.role == "investor").exists())

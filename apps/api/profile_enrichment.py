@@ -8,6 +8,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, build_opener
 
+import httpx
 from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import func, select
 from starlette.concurrency import run_in_threadpool
@@ -15,6 +16,8 @@ from starlette.concurrency import run_in_threadpool
 from accounts import authorized_form
 from database import Session
 from models import Claim, EnrichmentSnapshot, Entity, Relationship, Role, Source
+from research import SCRAPINGDOG_KEY
+from research_worker import ProviderFailure, provider_get
 
 router = APIRouter()
 CHANNEL = "profile_enrichment"
@@ -23,6 +26,7 @@ FOUNDER_RELATIONSHIPS = ("founder_of", "cofounder_cto_of", "founded")
 CURATED = {
     "manthan-koolwal": "https://www.linkedin.com/in/manthan-koolwal-19639115a/",
     "darshan-khandelwal": "https://www.linkedin.com/in/darshan-khandelwal-6b405b228/",
+    "hackingly": "https://www.linkedin.com/company/hackingly/",
 }
 
 
@@ -89,8 +93,9 @@ def view_state(state):
     _, slug, saved = state
     return {
         "available": bool(slug),
-        "configured": bool(os.getenv("ENRICHMENT_API_KEY", "").strip()),
+        "configured": bool(SCRAPINGDOG_KEY or os.getenv("ENRICHMENT_API_KEY", "").strip()),
         "updated_at": saved.fetched_at if saved else None,
+        "provider": saved.results[0].get("provider", "EnrichmentAPI") if saved else None,
         "fresh": bool(saved and datetime.now(timezone.utc) - saved.fetched_at < CACHE_TTL),
         "sections": saved.results[0]["sections"] if saved else [],
     }
@@ -155,11 +160,11 @@ def structured_profile(data, company, source):
                                    (("amount", "Amount"), ("date", "Date"))))
     else:
         add("Professional overview", fields(data, (("current_role", "Current role"),
-            ("current_company", "Company"), ("location", "Location"), ("headline", "Headline"))))
+            ("current_company", "Company"), ("location", "Location"), ("headline", "Headline"), ("about", "Biography"))))
         dates = (("start_date", "From"), ("end_date", "To"))
-        add("Professional experience", entries=rows(data, ("experience",), ("title", "company"),
+        add("Professional experience", entries=rows(data, ("experience",), ("title", "position", "company", "company_name"),
             (("company", "Company"), ("location", "Location"), *dates, ("description", "Details"))))
-        add("Education", entries=rows(data, ("education",), ("institution", "school"),
+        add("Education", entries=rows(data, ("education",), ("institution", "school", "school_name"),
             (("degree", "Degree"), ("field", "Field"), ("start_year", "From"), ("end_year", "To"), *dates)))
         add("Skills", entries=rows(data, ("skills",), ("name", "skill"), ()))
         add("Achievements", entries=rows(data, ("achievements", "honors", "awards", "certifications"),
@@ -172,6 +177,24 @@ def structured_profile(data, company, source):
             links.append({"title": label, "url": url, "fields": []})
     add("Professional links" if not company else "Company links", entries=links)
     return sections
+
+
+def retrieve_scrapingdog(company, slug):
+    prefix = "company" if company else "in"
+    source = f"https://www.linkedin.com/{prefix}/{slug}/"
+    try:
+        with httpx.Client(timeout=httpx.Timeout(55, connect=8)) as client:
+            response = provider_get(client, "https://api.scrapingdog.com/profile", {
+                "id": slug, "type": "company" if company else "profile",
+            })
+        items = response.json()
+    except (ProviderFailure, ValueError):
+        raise HTTPException(502, "Scrapingdog could not retrieve this LinkedIn profile.") from None
+    data = items[0] if isinstance(items, list) and len(items) == 1 else items
+    identity_field = "universal_name_id" if company else "public_identifier"
+    if not isinstance(data, dict) or str(data.get(identity_field, "")).casefold() != slug:
+        raise HTTPException(502, "Scrapingdog did not return a matching profile.")
+    return structured_profile(data, company, source)
 
 
 def retrieve(company, slug, key):
@@ -221,16 +244,27 @@ def enrich(entity_id):
         if cached["fresh"]:
             return cached
         key = os.getenv("ENRICHMENT_API_KEY", "").strip()
-        if not key:
+        if not SCRAPINGDOG_KEY and not key:
             raise HTTPException(503, "Profile enrichment is not configured.")
-        sections = retrieve(company, slug, key)
+        if SCRAPINGDOG_KEY:
+            try:
+                sections = retrieve_scrapingdog(company, slug)
+                provider = "Scrapingdog"
+            except HTTPException:
+                if not key:
+                    raise
+                sections = retrieve(company, slug, key)
+                provider = "EnrichmentAPI"
+        else:
+            sections = retrieve(company, slug, key)
+            provider = "EnrichmentAPI"
         if saved is None:
             saved = db.get(EnrichmentSnapshot, (entity_id, CHANNEL))
         if saved is None:
             saved = EnrichmentSnapshot(entity_id=entity_id, channel=CHANNEL)
             db.add(saved)
         saved.fetched_at = datetime.now(timezone.utc)
-        saved.results = [{"profile_id": slug, "sections": sections}]
+        saved.results = [{"profile_id": slug, "sections": sections, "provider": provider}]
         return view_state((company, slug, saved))
 
 

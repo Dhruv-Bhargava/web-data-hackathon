@@ -14,6 +14,7 @@ from sqlalchemy.dialects.postgresql import insert
 from database import Session
 from editorial import FACTS, ISTART
 from models import Claim, Entity, Relationship, Role, Source
+from rajasthan_import import import_directory, import_growth
 
 
 EVENT_DATES = {
@@ -245,6 +246,8 @@ def main():
     with Session.begin() as session:
         if options.seed:
             seed(session)
+            import_directory(session)
+            import_growth(session)
         if options.workbooks:
             import_workbooks(session, options.workbooks, options.report)
 

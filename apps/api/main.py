@@ -1,11 +1,13 @@
 from datetime import date, datetime
+import re
+import json
 from enum import StrEnum
 from typing import Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import func, literal_column, or_, select, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from accounts import setup_accounts
@@ -72,6 +74,16 @@ class VerifiedSocialProfile(BaseModel):
     fetched_at: datetime
 
 
+class GrowthPoint(BaseModel):
+    date: str
+    metric: str
+    description: str
+    amount: float | None
+    unit: str | None
+    url: str
+    source: str
+
+
 class Profile(DirectoryEntry):
     roles: list[str]
     evidence: list[Evidence]
@@ -79,6 +91,7 @@ class Profile(DirectoryEntry):
     related: list[RelatedProfile]
     social_profiles: list[VerifiedSocialProfile]
     enrichment: dict | None = None
+    growth: list[GrowthPoint] = []
 
 
 app = FastAPI(title="NODE0 API", version="0.2.0")
@@ -90,6 +103,18 @@ app.include_router(workspace_router)
 app.include_router(enrichment_router)
 
 FOUNDING_RELATIONSHIPS = ("founder_of", "cofounder_of", "cofounder_cto_of", "founded")
+SEARCH_CONCEPTS = {
+    "edtech": ("education", "coaching", "learning"),
+    "fintech": ("payments", "financial technology", "lending"),
+    "cybersecurity": ("cyber security", "network security"),
+    "saas": ("software as a service", "software subscriptions"),
+    "cleantech": ("green technology", "clean energy", "sustainability"),
+    "web scraping": ("web data extraction", "scraper"),
+    "agritech": ("agriculture technology", "farming", "agricultural technology"),
+    "healthtech": ("healthcare technology", "digital health", "medical technology"),
+    "mobility": ("automotive technology", "transportation", "vehicle technology"),
+    "artificial intelligence": ("ai", "machine learning", "generative ai"),
+}
 
 
 @app.get("/health")
@@ -110,6 +135,7 @@ def ready() -> dict[str, str]:
 @app.get("/api/v1/entities")
 def list_entities(
     q: str = Query(default="", max_length=120),
+    search_mode: Literal["keyword", "concept"] = "keyword",
     kind: DiscoveryKind | None = None,
     timing: Literal["all", "active", "past"] = "all",
     location: str = Query(default="", max_length=100),
@@ -141,16 +167,32 @@ def list_entities(
         filters.append(Entity.event_ends_on < datetime.now(ZoneInfo("Asia/Kolkata")).date())
 
     if location.strip():
-        filters.append(func.lower(Entity.location) == location.strip().lower())
+        location_key = location.strip().lower()
+        filters.append(or_(func.lower(Entity.location) == location_key,
+                           func.lower(Entity.location).startswith(location_key + ",", autoescape=True)))
     if sector.strip():
         filters.append(func.lower(Entity.sector) == sector.strip().lower())
-    for term in q.lower().split():
-        filters.append(or_(*(
-            func.lower(column).contains(term, autoescape=True)
-            for column in (Entity.name, Entity.summary, Entity.sector, Entity.location)
-        ), select(Role.entity_id).where(
-            Role.entity_id == Entity.id, func.lower(Role.role).contains(term, autoescape=True),
-        ).exists()))
+    config = literal_column("'simple'::regconfig")
+    document = literal_column("to_tsvector('simple', name || ' ' || summary || ' ' || sector || ' ' || location)")
+    normalized = " ".join(q.casefold().split())
+    if search_mode == "concept":
+        meanings = {value: concept for concept, synonyms in SEARCH_CONCEPTS.items() for value in (concept, *synonyms)}
+        terms = "|".join(re.escape(value) for value in sorted(meanings, key=len, reverse=True))
+        normalized = re.sub(r"(?<!\w)(?:" + terms + r")(?!\w)", lambda match: meanings[match[0]].replace(" ", "_"), normalized)
+    for term in normalized.split():
+        concept = term.replace("_", " ")
+        alternatives = (concept, *SEARCH_CONCEPTS.get(concept, ())) if search_mode == "concept" else (term,)
+        matches = []
+        for alternative in alternatives:
+            lexemes = func.plainto_tsquery(config, alternative)
+            matches.extend((
+                document.op("@@")(lexemes),
+                func.lower(Entity.name).contains(alternative, autoescape=True),
+                checked.where(Claim.field.not_in(("professional_contact", "growth_history")),
+                              func.to_tsvector(config, Claim.value).op("@@")(lexemes)).exists(),
+                select(Role.entity_id).where(Role.entity_id == Entity.id, Role.role == alternative).exists(),
+            ))
+        filters.append(or_(*matches))
 
     with Session() as session:
         total = session.scalar(select(func.count()).select_from(Entity).where(*filters))
@@ -182,11 +224,14 @@ def entity_profile(entity_id: str) -> Profile:
         )
         founders = db_founders(session, entity_id)
         claims = [Evidence.model_validate(row._mapping) for row in evidence]
+        growth = [dict(event, url=claim.url, source=claim.title)
+                  for claim in claims if claim.field == "growth_history" for event in json.loads(claim.value)]
         return Profile(
             **DirectoryEntry.model_validate(entity).model_dump(exclude={"source_count"}),
             source_count=len({claim.url for claim in claims}),
             roles=list(roles),
-            evidence=claims,
+            evidence=[claim for claim in claims if claim.field != "growth_history"],
+            growth=sorted(growth, key=lambda item: item["date"]),
             founders=founders,
             related=related_profiles(session, entity_id),
             social_profiles=official_social_profiles(session, entity_id),

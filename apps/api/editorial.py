@@ -22,10 +22,12 @@ FACTS = {
         "milestone": "Scrapingdog and SerpDog combined their products in 2024.",
     }),
     "manthan-koolwal": (DOG, "Scrapingdog founder biographies", {
+        "achievement": "Scrapingdog's founder biography says the railway data API he helped build was acquired in 2017.",
         "experience": "Founded Scrapingdog after launching hotel and flight data products.",
         "expertise": "Web data extraction and commercial API products.",
     }),
     "darshan-khandelwal": (DOG, "Scrapingdog founder biographies", {
+        "achievement": "Built SerpDog before its 2024 integration with Scrapingdog.",
         "experience": "Launched SerpDog in 2022 for Google search data. He is CTO and co-founder of Scrapingdog.",
         "expertise": "Search data extraction and API development.",
     }),
