@@ -29,7 +29,7 @@ class CompanyAnalyticsTests(TestCase):
         self.assertEqual(parse_period("March 2, 2025", "An announcement on March 2, 2025."), "2025-03-02")
         self.assertIsNone(parse_period("2024", "An announcement on March 2, 2025."))
 
-    def test_citations_are_checked_and_conflicting_rounds_are_dropped(self):
+    def test_conflicting_rounds_keep_sources_but_exclude_amount(self):
         quote = "Example raised USD 2 million in a seed round on March 2, 2025."
         conflict = quote.replace("2 million", "4 million")
         sources = [
@@ -44,7 +44,10 @@ class CompanyAnalyticsTests(TestCase):
         invalid = record.model_copy(update={"quote": "Example raised USD 20 million out of thin air."})
         self.assertEqual(validate_records([invalid], "Example", sources), [])
         conflicting = record.model_copy(update={"source": 2, "quote": conflict, "amount": "USD 4 million"})
-        self.assertEqual(validate_records([record, conflicting], "Example", sources), [])
+        disputed = validate_records([record, conflicting], "Example", sources)
+        self.assertEqual(disputed[0]["quality"], "disputed")
+        self.assertIsNone(disputed[0]["value"])
+        self.assertEqual(disputed[0]["source_ids"], [1, 2])
 
     @patch("company_analytics.httpx.get")
     def test_news_response_retains_source_metadata(self, get):

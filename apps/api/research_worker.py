@@ -323,6 +323,7 @@ def run_job(client, job):
 
 def main():
     from company_analytics import run_next_company_analytics
+    from company_news import run_next_news
     from entity_research import run_next as run_next_deep_research
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
@@ -334,7 +335,7 @@ def main():
                 job = claim_job()
                 if job:
                     run_job(client, job)
-                elif not run_next_company_analytics() and not run_next_deep_research():
+                elif not run_next_news() and not run_next_company_analytics() and not run_next_deep_research():
                     time.sleep(idle_delay)
                     idle_delay = min(idle_delay * 2, 8)
                     continue

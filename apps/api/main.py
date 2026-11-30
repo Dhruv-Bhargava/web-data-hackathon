@@ -18,7 +18,7 @@ from projects import router as projects_router
 from workspace import router as workspace_router
 from profile_enrichment import CHANNEL, profile_state, router as enrichment_router, view_state
 from entity_research import CHANNEL as DEEP_RESEARCH_CHANNEL, router as deep_research_router
-from company_news import CHANNEL as NEWS_CHANNEL, router as news_router
+from company_news import CHANNEL as NEWS_CHANNEL, JOB as NEWS_JOB, router as news_router
 from database import Session
 from models import Claim, EnrichmentSnapshot, Entity, Relationship, Role, Source
 
@@ -265,7 +265,7 @@ def db_founders(session, entity_id):
 def official_social_profiles(session, entity_id):
     rows = session.scalars(select(EnrichmentSnapshot)
                            .where(EnrichmentSnapshot.entity_id == entity_id,
-                                  EnrichmentSnapshot.channel.not_in((CHANNEL, ANALYTICS_CHANNEL, ANALYTICS_ATTEMPT, ANALYTICS_JOB, NEWS_CHANNEL, DEEP_RESEARCH_CHANNEL)))
+                                  EnrichmentSnapshot.channel.not_in((CHANNEL, ANALYTICS_CHANNEL, ANALYTICS_ATTEMPT, ANALYTICS_JOB, NEWS_CHANNEL, NEWS_JOB, DEEP_RESEARCH_CHANNEL)))
                            .order_by(EnrichmentSnapshot.channel))
     return [
         VerifiedSocialProfile(channel=row.channel, url=result["url"], title=result["title"],

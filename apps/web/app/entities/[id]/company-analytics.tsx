@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import {
-  Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Line, LineChart, Pie, PieChart,
+  Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, Scatter, ScatterChart,
   PolarAngleAxis, PolarGrid, Radar, RadarChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import "./company-analytics.css";
@@ -15,6 +15,8 @@ type Evidence = {
 type Observation = {
   kind: string; company: string; label: string; detail: string; period: string | null;
   value: number | null; unit: string | null; amount: string; investors: string[]; source: number; quote: string;
+  lead_investors?: string[]; source_ids?: number[]; quality?: "reported" | "estimated" | "disputed";
+  date_basis?: "announced" | "closed" | "reported" | "announcement_coverage";
 };
 
 type Report = { updated_at: string | null; sources: Evidence[]; records: Observation[]; coverage?: Record<string, string>; warning?: string | null };
@@ -29,20 +31,22 @@ const metrics = [
   ["employees", "Employees"], ["growth", "YoY revenue growth"], ["markets", "Countries served"],
   ["employees_min", "Reported minimum team size"], ["mrr", "Monthly recurring revenue"],
   ["arr", "Annual recurring revenue"], ["stores", "Stores"], ["customers", "Customers"],
-  ["merchants_min", "Reported minimum merchants"],
+  ["merchants_min", "Reported minimum merchants"], ["profit", "Net profit"], ["market_share", "Market share"],
+  ["market_size", "Market size"], ["industry_growth", "Industry revenue growth"], ["users", "Users"],
+  ["offices", "Offices"], ["job_openings", "Open roles"],
 ] as const;
 const colors = ["var(--accent)", "#b98467", "#808da9", "#669f94", "#9b87ac", "#be9a5e"];
 const number = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 const compact = new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 1 });
-const compareMetrics = metrics.filter(([key]) => ["funding", "revenue", "employees", "growth", "markets", "stores"].includes(key));
-const trendMetrics = metrics.filter(([key]) => !["funding", "valuation", "markets"].includes(key));
+const compareMetrics = metrics.filter(([key]) => ["funding", "revenue", "profit", "employees", "growth", "markets", "stores", "valuation", "market_share"].includes(key));
+const trendMetrics = metrics.filter(([key]) => !["funding", "markets"].includes(key));
 const factLabels: Record<string, string> = {
   overview: "Overview", founded: "Founded", website: "Website", business_model: "Business model",
   leadership: "Leadership and founders", products: "Products and services", customers: "Customers",
 };
 const coverageGroups: Record<string, string> = {
   funding: "Funding and valuation", funding_news: "Funding news", company: "Company details", leadership: "Leadership", products: "Products and customers",
-  metrics: "Business metrics", developments: "Company developments", competitors: "Competitors",
+  metrics: "Financial metrics", workforce: "Workforce and hiring", operating: "Customers and expansion", market: "Market performance", developments: "Company developments", competitors: "Competitors",
 };
 
 function latest(rows: Observation[], kind: string, unit?: string) {
@@ -73,14 +77,14 @@ function Citation({ source, quote }: { source?: Evidence; quote?: string }) {
 function Chart({
   title, type, points, unit, insight, sources, note, accessibleRows,
 }: {
-  title: string; type: "area" | "line" | "bar" | "pie" | "radar"; points: Point[]; unit?: string;
+  title: string; type: "area" | "line" | "bar" | "pie" | "radar" | "scatter"; points: Point[]; unit?: string;
   insight?: Observation; sources: Map<number, Evidence>; note?: string;
   accessibleRows?: { name: string; value: string; source: number }[];
 }) {
   const gradient = useId();
   const format = (value: number) => `${number.format(value)}${unit === "%" ? "%" : unit ? ` ${unit}` : ""}`;
   const margin = { top: 14, right: 18, bottom: 8, left: 8 };
-  const timeAxis = type === "area" || type === "line";
+  const timeAxis = type === "area" || type === "line" || type === "scatter";
   const tickDate = (value: number) => new Date(value).toISOString().slice(0, 10);
   const tooltip = <Tooltip
     labelFormatter={(value, payload) => timeAxis && typeof value === "number" ?
@@ -97,13 +101,24 @@ function Chart({
     : <XAxis dataKey="name" tick={axisStyle} minTickGap={20} />;
   const y = <YAxis width={51} tickFormatter={value => compact.format(value)} tick={{ fill: "var(--muted)", fontSize: 11 }} />;
   const plots: Record<typeof type, ReactNode> = {
+    scatter: <ScatterChart margin={margin} accessibilityLayer>
+      {grid}{x}<YAxis dataKey="value" type="number" width={51} tickFormatter={value => compact.format(value)}
+        tick={{ fill: "var(--muted)", fontSize: 11 }} />
+      <Tooltip content={({ active, payload }) => {
+        const point: Point | undefined = payload?.[0]?.payload;
+        return active && point ? <div className="analytics-tooltip">
+          <strong>{point.name}</strong><br />{format(point.value)}
+        </div> : null;
+      }} />
+      <Scatter name={title} data={points} fill="var(--accent)" isAnimationActive={false} />
+    </ScatterChart>,
     area: <AreaChart data={points} margin={margin} accessibilityLayer>
       <defs><linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.42} />
         <stop offset="100%" stopColor="var(--accent)" stopOpacity={0.04} />
       </linearGradient></defs>
       {grid}{x}{y}{tooltip}
-      <Area name={title} dataKey="value" strokeWidth={2} stroke="var(--accent)" fill={`url(#${gradient})`} isAnimationActive={false} />
+      <Area type="stepAfter" name={title} dataKey="value" dot strokeWidth={2} stroke="var(--accent)" fill={`url(#${gradient})`} isAnimationActive={false} />
     </AreaChart>,
     line: <LineChart data={points} margin={margin} accessibilityLayer>{grid}{x}{y}{tooltip}
       <Line name={title} dataKey="value" strokeWidth={2} stroke="var(--accent)" isAnimationActive={false} />
@@ -143,20 +158,35 @@ function Chart({
       </li>)}</ul>
     </details>}
     {points.length > 0 && insight?.detail && <p className="analytics-insight">
-      <strong>Gemini analysis</strong> {insight.detail} <Citation source={sources.get(insight.source)} quote={insight.quote} />
+      <strong>AI analysis</strong> {insight.detail} <Citation source={sources.get(insight.source)} quote={insight.quote} />
     </p>}
   </article>;
 }
 
-function EvidenceList({ rows, sources, empty }: { rows: Observation[]; sources: Map<number, Evidence>; empty: string }) {
+function EvidenceList({ rows, sources, empty, valuations = [] }: {
+  rows: Observation[]; sources: Map<number, Evidence>; empty: string; valuations?: Observation[];
+}) {
   if (!rows.length) return <p className="analytics-muted">{empty}</p>;
   return <ol className="analytics-timeline">{rows.map((row, i) => <li key={i}>
     <details>
       <summary><span>{row.period ?? "Date unavailable"}</span> {row.label}{row.amount && ` · ${row.amount}`}</summary>
-      {!!row.investors.length && <p>Investors: {row.investors.join(", ")}</p>}
+      {row.kind === "round" && <>
+        {row.date_basis === "closed" && <p>Closing date</p>}
+        {row.date_basis === "announced" && <p>Announcement date</p>}
+        {row.date_basis === "announcement_coverage" && <p>Coverage date. The closing date was unavailable.</p>}
+        {row.period && row.period.length < 10 && <p>{row.period.length === 4 ? "Year" : "Month"} disclosed.</p>}
+        {row.quality === "disputed" && <p>Sources disagree on the amount. This round is excluded from totals.</p>}
+        {row.quality === "estimated" && <p>Estimated amount. Excluded from disclosed totals.</p>}
+        {!!row.lead_investors?.length && <p>Lead investors: {row.lead_investors.join(", ")}</p>}
+        {valuations.filter(item => row.period?.length === 10 && row.period === item.period && item.value !== null)
+          .map((valuation, index) => <p key={index}>Valuation on this date: {valuation.amount}
+            {valuation.quality === "estimated" && " (estimated)"} · <Citation source={sources.get(valuation.source)} /></p>)}
+      </>}
+      {!!row.investors.filter(name => !row.lead_investors?.includes(name)).length &&
+        <p>Participating investors: {row.investors.filter(name => !row.lead_investors?.includes(name)).join(", ")}</p>}
       {row.detail && <p>{row.detail}</p>}
       <blockquote>{row.quote}</blockquote>
-      <Citation source={sources.get(row.source)} />
+      {(row.source_ids ?? [row.source]).map(source => <Citation key={source} source={sources.get(source)} />)}
     </details>
   </li>)}</ol>;
 }
@@ -176,6 +206,11 @@ export function CompanyAnalytics({ entityId, company, initial, csrf }: {
   const [selectedPeers, setSelectedPeers] = useState<string[] | null>(null);
   const [comparison, setComparison] = useState("funding");
   const [selectedComparisonUnit, setSelectedComparisonUnit] = useState("");
+
+  useEffect(() => {
+    setReport(initial?.report ?? null);
+    setJobStatus(initial?.job_status);
+  }, [initial]);
 
   useEffect(() => {
     if (jobStatus !== "queued" && jobStatus !== "running") return;
@@ -244,21 +279,36 @@ export function CompanyAnalytics({ entityId, company, initial, csrf }: {
   const latestRound = primary.filter(row => row.kind === "round" && row.period).sort(byDate).at(-1);
   const currencies = [...new Set(rounds.flatMap(row => row.unit && row.period ? [row.unit] : []))];
   const currency = currencies.includes(selectedCurrency) ? selectedCurrency : currencies[0];
-  const funded = rounds.filter(row => row.unit === currency && row.value !== null && row.period);
+  const isDisclosed = (row: Observation) => row.value !== null && row.quality !== "estimated" && row.quality !== "disputed";
+  const funded = rounds.filter(row => row.unit === currency && isDisclosed(row) && row.period);
   const roundPoints = funded.map(row => ({
     name: `${row.label} · ${row.period ?? "Undated"}`, value: row.value!, source: row.source,
   }));
-  let total = 0;
-  const cumulative = funded.map(row => ({
-    name: row.period!, value: total += row.value!, source: row.source, time: Date.parse(startOfPeriod(row.period!)),
+  const preciseRounds = funded.filter(row => row.period!.length === 10).map(row => ({
+    name: `${row.label} · ${row.period}${row.date_basis === "announcement_coverage" ? " (coverage)" : ""}`,
+    value: row.value!, source: row.source, time: Date.parse(row.period!),
   }));
+  const annual = new Map<string, Point>();
+  for (const row of funded) {
+    const year = row.period!.slice(0, 4);
+    annual.set(year, { name: year, value: (annual.get(year)?.value ?? 0) + row.value!, source: row.source });
+  }
+  const through = [...funded].sort((a, b) => endOfPeriod(a.period!).localeCompare(endOfPeriod(b.period!)));
+  let total = 0;
+  const cumulativeByPeriod = new Map<string, Point>();
+  for (const row of through) {
+    const end = endOfPeriod(row.period!);
+    total += row.value!;
+    cumulativeByPeriod.set(end, { name: row.period!, value: total, source: row.source, time: Date.parse(end) });
+  }
+  const cumulative = [...cumulativeByPeriod.values()];
   const byStage = new Map<string, Point>();
   for (const row of funded) {
     const previous = byStage.get(row.label);
     byStage.set(row.label, { name: row.label, value: (previous?.value ?? 0) + row.value!, source: row.source });
   }
   const trends = trendMetrics.flatMap(([kind, label]) => {
-    const dated = historic.filter(row => row.kind === kind && row.period && row.value !== null).sort(byDate);
+    const dated = historic.filter(row => row.kind === kind && row.period && isDisclosed(row)).sort(byDate);
     const units = [...new Set(dated.map(row => row.unit))];
     return units.flatMap(unit => {
       const distinct = new Map(dated.filter(row => row.unit === unit).map(row => [row.period!, row]));
@@ -268,7 +318,8 @@ export function CompanyAnalytics({ entityId, company, initial, csrf }: {
       }));
       const first = points.at(-2)!;
       const last = points.at(-1)!;
-      const exactSeries = ["employees", "mrr", "arr", "stores", "customers"].includes(kind);
+      const exactSeries = ["employees", "mrr", "arr", "stores", "customers", "users", "offices", "valuation"].includes(kind)
+        || (["revenue", "profit"].includes(kind) && first.name.length === 4 && last.name.length === 4);
       const change = exactSeries && first.value > 0 ? 100 * (last.value - first.value) / first.value : null;
       const note = change === null ? undefined :
         `${number.format(change)}% change from ${first.name} to ${last.name} across the two latest comparable observations.`;
@@ -280,14 +331,20 @@ export function CompanyAnalytics({ entityId, company, initial, csrf }: {
   const compared = records.filter(row => names.includes(row.company));
   const units = [...new Set(compared.filter(row => row.kind === comparison).flatMap(row => row.unit ? [row.unit] : []))];
   const comparisonUnit = units.includes(selectedComparisonUnit) ? selectedComparisonUnit : units[0];
-  const comparisonRows = names.map(name => ({ name, row: latest(compared.filter(row => row.company === name), comparison, comparisonUnit) }));
+  const eligible = compared.filter(row => row.kind === comparison && row.unit === comparisonUnit && row.period && isDisclosed(row));
+  const commonPeriod = [...new Set(eligible.map(row => row.period!))].sort().reverse().find(period =>
+    new Set(eligible.filter(row => row.period === period).map(row => row.company)).size >= 2);
+  const comparisonRows = names.map(name => ({ name, row: commonPeriod
+    ? latest(eligible.filter(row => row.company === name && row.period === commonPeriod), comparison, comparisonUnit)
+    : undefined }));
   const comparisonPoints = comparisonRows.flatMap(({ name, row }) => row ? [{ name, value: row.value!, source: row.source }] : []);
   const radarInputs: { name: string; value: string; source: number }[] = [];
   const radar = compareMetrics.flatMap(([kind, label]) => {
     const own = latest(primary, kind);
-    if (!own) return [];
+    if (!own || !isDisclosed(own)) return [];
     const comparable = names.slice(1).flatMap(name => {
-      const peer = latest(compared.filter(row => row.company === name), kind, own.unit ?? undefined);
+      const peer = own.period && latest(compared.filter(row => row.company === name &&
+        row.period === own.period && isDisclosed(row)), kind, own.unit ?? undefined);
       return peer ? [peer] : [];
     });
     if (!comparable.length) return [];
@@ -300,14 +357,23 @@ export function CompanyAnalytics({ entityId, company, initial, csrf }: {
     return [{ name: label, value: position, source: own.source }];
   });
   const insight = (kind: string) => primary.find(row => row.kind === kind && row.detail);
-  const developments = historic.filter(row => ["acquisition", "partnership", "expansion", "launch", "milestone"].includes(row.kind)).sort((a, b) => byDate(b, a));
+  const developments = historic.filter(row => ["round", "acquisition", "partnership", "expansion", "launch", "milestone"].includes(row.kind)).sort((a, b) => byDate(b, a));
 
+  const industry = historic.filter(row => row.kind === "industry_growth" && row.period && isDisclosed(row));
+  const benchmarks = historic.filter(row => row.kind === "growth" && row.period && isDisclosed(row)).flatMap(row => {
+    const market = industry.find(item => item.period === row.period && item.unit === row.unit);
+    return market ? [{ period: row.period!, time: Date.parse(endOfPeriod(row.period!)), company: row.value, market: market.value,
+      companySource: row.source, marketSource: market.source }] : [];
+  }).sort((a, b) => a.time - b.time);
   const facts = primary.filter(row => Object.hasOwn(factLabels, row.kind) && row.value === null);
   const news = historic.filter(row => row.kind === "news");
   const undisclosed = primary.filter(row => row.kind === "nondisclosure");
   const statusRecords: Record<string, string[]> = {
     funding: ["round", "funding", "valuation"], funding_news: ["news"], company: ["overview", "founded", "website", "business_model"], leadership: ["leadership"], products: ["products", "customers"],
-    metrics: ["revenue", "growth", "mrr", "arr", "employees", "employees_min", "stores", "customers"],
+    metrics: ["revenue", "profit", "growth", "mrr", "arr", "valuation"],
+    workforce: ["employees", "employees_min", "job_openings"],
+    operating: ["stores", "customers", "users", "offices", "merchants_min"],
+    market: ["market_share", "market_size", "industry_growth"],
     developments: ["acquisition", "partnership", "expansion", "launch", "milestone"], competitors: ["competitor"],
   };
 
@@ -330,7 +396,7 @@ export function CompanyAnalytics({ entityId, company, initial, csrf }: {
     {message && <p role="status">{message}</p>}
     {error && <p role="alert">{error}</p>}
     {!initial && <p>Company analytics is temporarily unavailable.</p>}
-    {initial && !initial.configured && <p className="analytics-muted">Live analytics requires configured Scrapingdog and Gemini providers.</p>}
+    {initial && !initial.configured && <p className="analytics-muted">Live analytics requires Scrapingdog and a configured extraction model.</p>}
     {report?.warning && <p role="status">{report.warning}</p>}
     {initial && <details className="analytics-panel">
       <summary>Research coverage</summary>
@@ -350,7 +416,7 @@ export function CompanyAnalytics({ entityId, company, initial, csrf }: {
       <dl className="analytics-kpis">{metrics.map(([kind, label]) => {
         const row = latest(primary, kind);
         if (!row) return null;
-        return <div key={kind}><dt>{label}</dt><dd>{row.amount}</dd>
+        return <div key={kind}><dt>{label}</dt><dd>{row.amount}{row.quality === "estimated" && " (estimated)"}</dd>
           {row && <dd className="analytics-kpi-source">{row.period && <>{row.period} · </>}<Citation source={sources.get(row.source)} quote={row.quote} /></dd>}
         </div>;
       })}</dl>
@@ -363,6 +429,14 @@ export function CompanyAnalytics({ entityId, company, initial, csrf }: {
       </article>}
 
       <div className="analytics-controls">
+        <div className="analytics-range" aria-label="Time range" role="group">
+          {[1, 3, 5, 0].map(years => <button type="button" key={years} className="button-secondary" onClick={() => {
+            const start = new Date();
+            start.setUTCFullYear(start.getUTCFullYear() - years);
+            setFrom(years ? start.toISOString().slice(0, 10) : "");
+            setTo("");
+          }}>{years ? `${years}Y` : "All Time"}</button>)}
+        </div>
         <label>History from<input type="date" value={from} max={to || undefined} onChange={event => setFrom(event.target.value)} /></label>
         <label>History to<input type="date" value={to} min={from || undefined} onChange={event => setTo(event.target.value)} /></label>
         {(from || to) && <button type="button" className="button-secondary" onClick={() => { setFrom(""); setTo(""); }}>Clear dates</button>}
@@ -371,9 +445,17 @@ export function CompanyAnalytics({ entityId, company, initial, csrf }: {
         </select></label>}
       </div>
       <div className="analytics-grid">
-        {roundPoints.length > 0 && <><Chart title="Funding by round" type="bar" points={roundPoints} unit={currency} sources={sources} insight={insight("round_chart")} />
+        {roundPoints.length > 0 && <><Chart title="Funding by round" type="bar" points={roundPoints} unit={currency} sources={sources}
+          note="Individual round records with the precision each source disclosed." insight={insight("round_chart")} />
+        {preciseRounds.length > 0 && <Chart title="Funding rounds by date" type="scatter" points={preciseRounds}
+          unit={currency} sources={sources} note="Exact dates only. The timeline distinguishes closing, announcement and coverage dates." />}
+        <Chart title="Annual disclosed funding" type="bar" points={[...annual.values()]} unit={currency} sources={sources}
+          note="Sum of disclosed rounds by calendar year in the selected window."
+          accessibleRows={funded.map(row => ({ name: row.period! + " · " + row.label, value: row.amount, source: row.source }))} />
         <Chart title="Cumulative disclosed funding" type="area" points={cumulative} unit={currency} sources={sources}
-          note="Running sum of dated rounds in the selected window and currency." insight={insight("cumulative_chart")} />
+          note="Running sum of disclosed rounds in this window. Month- and year-only records enter the series at the end of their disclosed period."
+          accessibleRows={funded.map(row => ({ name: row.period! + " · " + row.label, value: row.amount, source: row.source }))}
+          insight={insight("cumulative_chart")} />
         <Chart title="Funding distribution by stage" type="pie" points={[...byStage.values()]} unit={currency} sources={sources}
           accessibleRows={funded.map(row => ({ name: row.label, source: row.source, value: row.amount }))} insight={insight("distribution_chart")} /></>}
         {trends.map(series => <Chart key={series.kind + series.unit} title={series.label + " history"} type="line"
@@ -382,10 +464,29 @@ export function CompanyAnalytics({ entityId, company, initial, csrf }: {
 
       <div className="analytics-grid">
         {rounds.length > 0 && <article className="analytics-panel"><h3>Funding timeline</h3>
-          <EvidenceList rows={[...rounds].reverse()} sources={sources} empty="No funding rounds in this view." /></article>}
-        {developments.length > 0 && <article className="analytics-panel"><h3>Company developments</h3>
+          <EvidenceList rows={[...rounds].reverse()} sources={sources} empty="No funding rounds in this view." valuations={primary.filter(row => row.kind === "valuation")} /></article>}
+        {developments.length > 0 && <article className="analytics-panel"><h3>Company evolution</h3>
           <EvidenceList rows={developments} sources={sources} empty="No company milestones in this view." /></article>}
       </div>
+      {benchmarks.length > 0 && <article className="analytics-panel">
+        <h3>Company growth and industry benchmark</h3>
+        <p className="analytics-muted">Reported year-over-year revenue growth, matched by reporting period.</p>
+        <div className="analytics-plot"><ResponsiveContainer width="100%" height="100%" minWidth={0}>
+          <LineChart data={benchmarks} accessibilityLayer>
+            <CartesianGrid stroke="var(--line)" vertical={false} />
+            <XAxis dataKey="time" type="number" scale="time" domain={["dataMin", "dataMax"]}
+              tickFormatter={value => new Date(value).toISOString().slice(0, 10)} />
+            <YAxis unit="%" /><Legend />
+            <Tooltip labelFormatter={(_, points) => points[0]?.payload.period ?? ""}
+              contentStyle={{ background: "var(--surface)", borderColor: "var(--control)" }} />
+            <Line dataKey="company" name={company} unit="%" stroke="var(--accent)" isAnimationActive={false} />
+            <Line dataKey="market" name="Industry" unit="%" stroke="#808da9" isAnimationActive={false} />
+          </LineChart>
+        </ResponsiveContainer></div>
+        <details><summary>Benchmark data and sources</summary><ul className="analytics-data">{benchmarks.map(row => <li key={row.period}>
+          {row.period} · {row.company}% company <Citation source={sources.get(row.companySource)} /> · {row.market}% industry <Citation source={sources.get(row.marketSource)} />
+        </li>)}</ul></details>
+      </article>}
       {(news.length > 0 || report.sources.some(source => source.published && !from && !to)) && <article className="analytics-panel"><h3>Funding and company news</h3>
         <EvidenceList rows={news} sources={sources} empty="No company-specific funding news was extracted in this view." />
         {report.sources.some(source => source.published && !from && !to) && <details>
@@ -438,7 +539,7 @@ export function CompanyAnalytics({ entityId, company, initial, csrf }: {
           <div className="analytics-grid">
             <Chart title={compareMetrics.find(([kind]) => kind === comparison)?.[1] ?? "Comparison"}
               type="bar" points={comparisonPoints.length >= 2 ? comparisonPoints : []} unit={comparisonUnit}
-              sources={sources} insight={insight("comparison_chart")} note="Latest available observations for each company. Reporting periods can differ."
+              sources={sources} insight={insight("comparison_chart")} note={commonPeriod ? `Comparable reporting period · ${commonPeriod}` : "No matching reporting period and unit were found."}
               accessibleRows={comparisonRows.map(({ name, row }) => ({
                 name, value: row ? [row.amount, row.period].filter(Boolean).join(" · ") : "Unavailable", source: row?.source ?? 0,
               }))} />
@@ -447,7 +548,7 @@ export function CompanyAnalytics({ entityId, company, initial, csrf }: {
               accessibleRows={radarInputs} insight={insight("radar_chart")} />
           </div>
         </>}
-        <h3>Gemini SWOT analysis</h3>
+        <h3>AI SWOT analysis</h3>
         <div className="analytics-grid">{[["strength", "Strengths"], ["weakness", "Weaknesses"],
           ["opportunity", "Opportunities"], ["threat", "Threats and risks"]].map(([kind, label]) => (
           <article className="analytics-panel" key={kind}><h4>{label}</h4>

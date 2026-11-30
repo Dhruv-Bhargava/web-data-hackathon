@@ -1,6 +1,7 @@
 import { DeepResearch, type ResearchState } from "./deep-research";
 import { CompanyAnalyticsSection } from "./company-analytics-section";
 import { CompanyNews } from "./news";
+import { RefreshIntelligence } from "./news-feed";
 import { ProfileSourceLink } from "./source-link";
 import { ProfileEnrichment, type Enrichment } from "./profile-enrichment";
 import { GrowthHistory, type GrowthEvent } from "./growth";
@@ -104,7 +105,7 @@ export default async function EntityProfile({ params, searchParams }: {
   if (missing) notFound();
   if (!entity) return <main id="main-content" className="profile-page"><Link href="/discover">Back to discovery</Link><p className="notice" role="status">This profile is temporarily unavailable.</p></main>;
   const startup = entity.kind === "startup";
-  const newsTab = startup && (await searchParams).tab === "news";
+  const newsTab = (startup || entity.kind === "person") && (await searchParams).tab === "news";
   const contacts = entity.evidence.filter((item) => item.field === "professional_contact");
   const hasContact = contacts.length > 0 || entity.social_profiles.length > 0;
   const person = entity.kind === "person";
@@ -157,6 +158,7 @@ export default async function EntityProfile({ params, searchParams }: {
           </div>
         </div>
         <div className="profile-actions">
+          {account && (startup || person) && !newsTab && <RefreshIntelligence id={entity.id} csrf={account.csrf} />}
           {account && <form action="/account-api/bookmarks" method="post">
             <input type="hidden" name="csrf" value={account.csrf} />
             <input type="hidden" name="operation" value="save" />
@@ -171,7 +173,7 @@ export default async function EntityProfile({ params, searchParams }: {
           <ProfileShortlist csrf={account.csrf} entityId={entity.id} />
         </Suspense>}
       </header>
-      {startup && <nav className="profile-sections" aria-label="Company profile tabs">
+      {(startup || person) && <nav className="profile-sections" aria-label="Profile tabs">
         <Button asChild variant={newsTab ? "secondary" : "primary"} size="compact">
           <Link href={`/entities/${entity.id}`} aria-current={!newsTab ? "page" : undefined}>Profile</Link>
         </Button>
@@ -179,7 +181,7 @@ export default async function EntityProfile({ params, searchParams }: {
           <Link prefetch={false} href={`/entities/${entity.id}?tab=news`} aria-current={newsTab ? "page" : undefined}>Latest news</Link>
         </Button>
       </nav>}
-      {newsTab ? <Suspense fallback={<p role="status">Loading company news…</p>}><CompanyNews id={entity.id} /></Suspense> : <>
+      {newsTab ? <Suspense fallback={<p role="status">Loading company news…</p>}><CompanyNews id={entity.id} csrf={account?.csrf} /></Suspense> : <>
       <nav className="profile-sections" aria-label="Profile sections">
         {sections.map(([id, label]) => <Button key={id} asChild variant="secondary" size="compact"><a href={`#${id}`}>{label}</a></Button>)}
       </nav>

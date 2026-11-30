@@ -3,8 +3,8 @@ import { cache } from "react";
 
 const sessionCookie = "node0_session";
 const allowedActions: Record<string, string[]> = {
-  GET: ["deep-research-status", "company-analytics-status", "start", "callback", "project-export"],
-  POST: ["deep-research", "sign-out", "ecosystems", "claims", "research", "projects", "password", "onboarding", "enrich-profile", "bookmarks", "moderation", "refresh-company-analytics"],
+  GET: ["intelligence-status", "deep-research-status", "company-analytics-status", "start", "callback", "project-export"],
+  POST: ["refresh-intelligence", "deep-research", "sign-out", "ecosystems", "claims", "research", "projects", "password", "onboarding", "enrich-profile", "bookmarks", "moderation", "refresh-company-analytics"],
 };
 
 type Account = {

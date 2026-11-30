@@ -211,7 +211,7 @@ export function DeepResearch({ initial, entityId, csrf, name, relations }: {
   const offices = [...new Map((report?.fields.office_coordinates?.evidence ?? []).filter(
     proof => proof.verified && proof.coordinates
   ).map(proof => [proof.value, proof])).values()];
-  const events = fields.filter(([key, field]) => ["acquisitions", "milestone", "partnerships", "expansion", "ventures", "news", "hiring"].includes(key)
+  const events = fields.filter(([key, field]) => ["acquisitions", "milestone", "partnerships", "expansion", "ventures", "news", "hiring", "employment", "awards", "interviews", "investments", "advisory"].includes(key)
     && !["conflicting", "not_disclosed"].includes(field.status))
     .flatMap(([, field]) => field.evidence.filter(proof => proof.period && inRange(proof.period, from, to)))
     .sort((a, b) => b.period.localeCompare(a.period));
@@ -262,7 +262,7 @@ export function DeepResearch({ initial, entityId, csrf, name, relations }: {
     <div className="deep-field-grid">{plots.map(plot => <Series key={plot.key + plot.unit} kind={plot.key} {...plot} />)}</div>
     {offices.length > 0 && <OfficeMap points={offices} />}
     {!!report?.peers?.length && <PeerCharts peers={report.peers} />}
-    {events.length > 0 && <article className="deep-evidence-panel"><h3>Sourced milestones</h3>
+    {events.length > 0 && <article className="deep-evidence-panel"><h3>Career and company milestones</h3>
       <ol className="deep-proofs">{events.map((event, index) => <li key={index}>
         <time dateTime={event.period}>{event.period}</time> · {event.value} · <Reference proof={event} />
       </li>)}</ol>

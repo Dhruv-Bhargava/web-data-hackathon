@@ -115,7 +115,8 @@ def import_growth(db):
             db.execute(insert(Claim).values(entity_id=entity_id, source_id=source_id, field="website",
                 value=website, status="source_checked", checked_on=date(2026, 11, 30)).on_conflict_do_nothing())
         value = json.dumps([dict(date=when, metric=metric, description=description, amount=amount, unit=unit)
-                            for when, metric, description, amount, unit in events])
+                            | (metadata[0] if metadata else {})
+                            for when, metric, description, amount, unit, *metadata in events])
         statement = insert(Claim).values(entity_id=entity_id, source_id=source_id, field="growth_history",
                                          value=value, status="source_checked", checked_on=date(2026, 11, 30))
         db.execute(statement.on_conflict_do_update(index_elements=[Claim.entity_id, Claim.field, Claim.source_id],
