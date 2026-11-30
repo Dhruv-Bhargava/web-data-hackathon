@@ -1,4 +1,5 @@
 import { ProfileEnrichment, type Enrichment } from "./profile-enrichment";
+import { GrowthHistory, type GrowthEvent } from "./growth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, Building2, MapPin, UserRound } from "lucide-react";
@@ -9,6 +10,7 @@ import { Button } from "../../ui/button";
 type Relationship = { id: string; name: string; relationship: string };
 type Evidence = { field: string; value: string; status: string; url: string; title: string; checked_on: string | null };
 type Profile = Entity & {
+  growth?: GrowthEvent[];
   enrichment?: Enrichment | null;
   roles: string[];
   related: Relationship[];
@@ -72,6 +74,7 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
     (fields as readonly string[]).includes(item.field)));
   const sections = [
     ["overview-heading", "Overview"], ...visibleGroups.map(([id, label]) => [id, label]),
+    ...(entity.growth?.length ? [["growth-timeline", "Company evolution"]] : []),
     ...(startup || entity.founders.length ? [["founders-heading", "Founding team"]] : []),
     ...(entity.related.length ? [["related-heading", relatedHeading]] : []),
     ...(entity.kind !== "event" ? [["contact-heading", "Contact"]] : []), ["evidence-heading", "Sources"],
@@ -123,6 +126,7 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
       </nav>
       <div className="profile-columns">
         <div className="profile-stack">
+          {!!entity.growth?.length && <GrowthHistory events={entity.growth} />}
           <section className="profile-panel" aria-labelledby="overview-heading">
             <h2 id="overview-heading">{startup ? "Company overview" : person ? "Professional overview" : "Overview"}</h2>
             <p>{entity.summary}</p>

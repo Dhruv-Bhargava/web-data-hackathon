@@ -53,3 +53,18 @@ Use the [Scrapingdog documentation](https://www.scrapingdog.com/documentation/) 
 Set `NODE0_ADMIN_ACCOUNT_IDS` to the immutable account IDs of trusted moderators. Provision this value through the deployment environment. Match accounts through their identity provider and subject using operator access to PostgreSQL. Password signup email alone does not establish control of an address. The default is an empty allowlist.
 
 Moderators can review founder ownership submissions and check source claims at `/admin`. Decisions are recorded in `review_log`. An approved founder submission records the review outcome. Public profile editing remains an editorial operation.
+
+## Demo directory and company growth
+
+The release seed loads the checked-in Rajasthan directory snapshot and primary-source growth events after Alembic upgrades. Startup and founder pages read PostgreSQL. Browsing consumes no Scrapingdog credits.
+
+To rebuild the directory snapshot using Scrapingdog, run this from the repository root with `SCRAPINGDOG_API_KEY` configured:
+
+```powershell
+.venv/Scripts/python.exe apps/api/discover_rajasthan.py --cache .startup-logs/directory-cache --output apps/api/rajasthan_directory.json
+.venv/Scripts/python.exe apps/api/import_discovery.py --seed
+```
+
+The collector uses Google Search to find supported roster pages and the General Scraper to retrieve their HTML. Keep the operator cache between runs. Use `--refresh` only when you intend to spend credits again. Review changes to the normalized snapshot before deploying. The import deduplicates companies by a normalized name and avoids merging founders on name alone. Source labels identify whether an entry came from an incubator, community, or compiled directory. Community attendance does not establish residence or company headquarters.
+
+Keyword search covers published profiles and checked facts. Related-concept search uses curated synonyms. Growth timelines preserve date precision and cited sources. A numeric comparison is shown only when at least two observations share a metric and unit. LinkedIn enrichment uses Scrapingdog where an exact sourced identifier is available and retains the existing provider as an optional fallback.

@@ -37,9 +37,10 @@ export default async function Discover({
   const sources = params.sources === "checked" ? "checked" : "any";
   const contact = params.contact === "true" ? "true" : "false";
   const stage = kind === "investor" ? read("stage", 100) : "";
-  const filters = { q, location, sector, kind, timing, view, sort, sources, contact, stage };
+  const search_mode = params.search_mode === "concept" ? "concept" : "keyword";
+  const filters = { q, location, sector, kind, timing, view, sort, sources, contact, stage, search_mode };
   const limit = 12;
-  const query = new URLSearchParams({ q, location, sector, timing, sort, sources, contact, stage,
+  const query = new URLSearchParams({ q, location, sector, timing, sort, sources, contact, stage, search_mode,
     limit: String(limit), offset: String((page - 1) * limit) });
   if (kind) query.set("kind", kind);
   const [response, account] = await Promise.all([directoryRequest("/api/v1/entities", query), getAccount().catch(() => null)]);
@@ -98,6 +99,9 @@ export default async function Discover({
             Search
             <Input type="search" name="q" defaultValue={q} maxLength={120} placeholder="Try incubation or software" />
           </label>
+          <label>Search mode <select name="search_mode" defaultValue={search_mode}>
+            <option value="keyword">Keywords</option><option value="concept">Related concepts</option>
+          </select></label>
           <label>
             Category
             <select name="kind" defaultValue={kind}>

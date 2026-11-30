@@ -11,6 +11,7 @@ export type Enrichment = {
   available: boolean;
   configured: boolean;
   updated_at: string | null;
+  provider?: string | null;
   fresh: boolean;
   sections: { title: string; fields: Field[]; entries: Entry[] }[];
 };
@@ -63,7 +64,7 @@ export function ProfileEnrichment({ initial, entityId, csrf }: {
           {result.updated_at && <p>Last updated <time dateTime={result.updated_at}>
             {new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" })
               .format(new Date(result.updated_at))} IST
-          </time> · EnrichmentAPI</p>}
+          </time>{result.provider && ` · ${result.provider}`}</p>}
         </div>
         <button type="button" onClick={enrich} disabled={loading || !csrf || !result.configured || !result.available}>
           {loading && <span className="enrichment-spinner" aria-hidden="true" />}
@@ -73,7 +74,7 @@ export function ProfileEnrichment({ initial, entityId, csrf }: {
       {!result.available ? <p>A matching LinkedIn profile is required to enrich this record.</p>
         : !result.configured ? <p>Profile enrichment is temporarily unavailable.</p>
           : !csrf ? <p><Link href="/login">Sign in</Link> to enrich this profile.</p>
-            : !result.updated_at && <p>Retrieve available professional details from EnrichmentAPI.</p>}
+            : !result.updated_at && <p>Retrieve available public professional details from LinkedIn.</p>}
       <p role="status" className={status ? undefined : "enrichment-status-empty"}>{status}</p>
       {error && <p role="alert">{error}</p>}
       <div aria-busy={loading} className="enrichment-sections">
