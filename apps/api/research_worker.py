@@ -9,6 +9,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import httpx
 from sqlalchemy import or_, select, update
+from sqlalchemy.exc import OperationalError
 
 from database import Session
 from discovery_assistant import directory_candidates, discovery_mode
@@ -312,6 +313,8 @@ def run_job(client, job):
         log.warning("Research job %s %s", job_id, state)
         if state == "queued":
             time.sleep(4)
+    except OperationalError:
+        raise
     except Exception as error:
         # Provider exceptions can carry credential-bearing request URLs.
         log.error("Research job %s failed (%s)", job_id, type(error).__name__)
@@ -324,12 +327,22 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     with httpx.Client(timeout=httpx.Timeout(22, connect=7)) as client:
+        idle_delay = 2
         while True:
-            job = claim_job()
-            if job:
-                run_job(client, job)
-            elif not run_next_company_analytics():
-                time.sleep(2)
+            try:
+                job = claim_job()
+                if job:
+                    run_job(client, job)
+                elif not run_next_company_analytics():
+                    time.sleep(idle_delay)
+                    idle_delay = min(idle_delay * 2, 8)
+                    continue
+            except OperationalError:
+                log.warning("Worker database temporarily unavailable. Retrying.")
+                time.sleep(idle_delay)
+                idle_delay = min(idle_delay * 2, 8)
+                continue
+            idle_delay = 2
 
 
 if __name__ == "__main__":

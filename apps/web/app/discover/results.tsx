@@ -49,12 +49,12 @@ export function DiscoveryResults({ items, view, projects, csrf }: {
       {view === "cards" ? <ul className="directory-list">
         {items.map((item, index) => <li key={item.id}>
           <small><span className="kind-label">{item.kind}</span>{[item.location, item.sector].filter(Boolean).map((label) => ` · ${label}`)}</small>
-          <h2><Link href={`/entities/${item.id}`}>{item.name}</Link></h2>
+          <h2><Link prefetch={false} href={`/entities/${item.id}`}>{item.name}</Link></h2>
           <p>{item.summary}</p>
           {item.event_starts_on && <p><time dateTime={item.event_starts_on}>{item.event_starts_on}</time>
             {item.event_ends_on && item.event_ends_on !== item.event_starts_on && <> to <time dateTime={item.event_ends_on}>{item.event_ends_on}</time></>}</p>}
           <div className="discovery-result-actions">{checkbox(item)}{actions(item, index)}
-            <Button asChild variant="secondary" size="compact"><Link href={`/entities/${item.id}`} aria-label={`View profile: ${item.name}`}>View profile</Link></Button>
+            <Button asChild variant="secondary" size="compact"><Link prefetch={false} href={`/entities/${item.id}`} aria-label={`View profile: ${item.name}`}>View profile</Link></Button>
           </div>
         </li>)}
       </ul> : <div className="discovery-table-wrap" tabIndex={0} role="region" aria-label="Scrollable directory table">
@@ -64,7 +64,7 @@ export function DiscoveryResults({ items, view, projects, csrf }: {
             <th scope="col">Location</th><th scope="col">Checked sources</th><th scope="col">Preview</th></tr></thead>
           <tbody>{items.map((item, index) => <tr key={item.id}>
             {canSave && <td>{checkbox(item)}</td>}
-            <th scope="row"><Link className="discovery-record-link" href={`/entities/${item.id}`}>
+            <th scope="row"><Link prefetch={false} className="discovery-record-link" href={`/entities/${item.id}`}>
               <span>{item.name}</span><ArrowUpRight size={14} aria-hidden="true" />
             </Link>{item.event_starts_on && <small><time dateTime={item.event_starts_on}>{item.event_starts_on}</time></small>}</th>
             <td>{item.kind}</td><td>{item.sector || "—"}</td><td>{item.location || "—"}</td><td>{item.source_count ?? 0}</td><td>{actions(item, index)}</td>
