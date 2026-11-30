@@ -1,7 +1,4 @@
 import Link from "next/link";
-import { Button } from "../ui/button";
-import { Input } from "../ui/input";
-import { Notice } from "../ui/notice";
 import { directoryRequest, type Entity } from "../directory";
 
 const categories = [
@@ -48,12 +45,12 @@ export default async function Discover({
           <h1>Discover Jaipur</h1>
           <p className="intro">Find people, companies and opportunities. Open a profile to check its sources.</p>
         </div>
-        <div className="form-actions">
+        <div className="directory-actions">
           <Link className="action-link button-secondary" href="/compare">Compare startups</Link>
           <Link href="/entities/jaipur-startup-ecosystem">Jaipur ecosystem ↗</Link>
         </div>
       </header>
-      <nav className="account-actions intro" aria-label="Directory categories">
+      <nav className="category-tabs" aria-label="Directory categories">
         {categories.map(([value, label]) => (
           <Link key={value} aria-current={kind === value ? "page" : undefined}
             href={`/discover?${new URLSearchParams({ q, location, sector, kind: value })}`}>
@@ -73,7 +70,7 @@ export default async function Discover({
           {kind === "event" && <input type="hidden" name="timing" value={timing} />}
           <label>
             Search
-            <Input type="search" name="q" defaultValue={q} maxLength={120} placeholder="Try incubation or software" />
+            <input type="search" name="q" defaultValue={q} maxLength={120} placeholder="Try incubation or software" />
           </label>
           <label>
             Category
@@ -83,17 +80,17 @@ export default async function Discover({
           </label>
           <label>
             Location
-            <Input name="location" defaultValue={location} maxLength={100} placeholder="Jaipur" />
+            <input name="location" defaultValue={location} maxLength={100} placeholder="Jaipur" />
           </label>
           <label>
             Sector
-            <Input name="sector" defaultValue={sector} maxLength={100} placeholder="SaaS" />
+            <input name="sector" defaultValue={sector} maxLength={100} placeholder="SaaS" />
           </label>
-          <Button type="submit">Apply filters</Button>
+          <button type="submit">Apply filters</button>
           {(q || kind || location || sector) && <Link href="/discover">Clear filters</Link>}
         </form>
         {results === null ? (
-          <Notice tone="error">The directory is temporarily unavailable. Try again shortly.</Notice>
+          <p className="empty" role="status">The directory is temporarily unavailable. Try searching again in a moment.</p>
         ) : (
           <section aria-label="Search results">
             <p className="directory-count">{results.total === 1 ? "1 result" : `${results.total} results`}</p>
@@ -103,9 +100,10 @@ export default async function Discover({
               <ul className="directory-list">
                 {results.items.map((entity) => (
                   <li key={entity.id}>
-                    <small>{entity.kind} &middot; {entity.location}{entity.sector && <> / {entity.sector}</>}</small>
+                    <small><span className="kind-label">{entity.kind}</span> &middot; {entity.location}{entity.sector && <> / {entity.sector}</>}</small>
                     <h2><Link href={`/entities/${entity.id}`}>{entity.name}</Link></h2>
                     <p>{entity.summary}</p>
+                    <span className="profile-link" aria-hidden="true">View profile ↗</span>
                   {entity.event_starts_on && <p><time dateTime={entity.event_starts_on}>{entity.event_starts_on}</time>{entity.event_ends_on && entity.event_ends_on !== entity.event_starts_on && <> to <time dateTime={entity.event_ends_on}>{entity.event_ends_on}</time></>}</p>}
                   </li>
                 ))}

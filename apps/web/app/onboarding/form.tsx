@@ -59,8 +59,6 @@ export function OnboardingForm({ role, selected, editing, submissionError, accou
 
   return (
     <div className="setup-layout">
-      <SetupGraph name={name.trim()} affiliation={affiliation.trim()} role={roleLabel}
-        purposes={goals.filter(([key]) => selectedGoals.includes(key)).map(([, label]) => label)} />
       <section className="setup-panel">
         <ol className="setup-steps" aria-label="Setup progress">
           {steps.map((label, index) => <li key={label} aria-current={index === step ? "step" : undefined}>{label}</li>)}
@@ -121,6 +119,8 @@ export function OnboardingForm({ role, selected, editing, submissionError, accou
         </form>
         <Link href="/discover">Browse without signing in</Link>
       </section>
+      <SetupGraph name={name.trim()} affiliation={affiliation.trim()} role={roleLabel}
+        purposes={goals.filter(([key]) => selectedGoals.includes(key)).map(([, label]) => label)} />
     </div>
   );
 }
