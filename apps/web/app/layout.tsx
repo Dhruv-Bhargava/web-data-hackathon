@@ -10,6 +10,7 @@ import { AppShell } from "./app-shell";
 import { getAccount } from "./account";
 import { Button } from "./ui/button";
 import { noIndex, siteUrl } from "./seo";
+import { SiteFooter } from "./site-footer";
 import { ThemeToggle } from "./ui/theme-toggle";
 import "./ui/tokens.css";
 import "./styles.css";
@@ -47,11 +48,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           </div>
         </header>
   );
-  const publicFooter = (
-        <footer className="site-footer">
-          <div className="shell footer-inner"><Link className="wordmark" href="/">NODE0</Link><span>Jaipur’s startup directory</span><Link href="/sitemap" prefetch={false}>Sitemap</Link></div>
-        </footer>
-  );
+  const publicFooter = <SiteFooter />;
   return (
     <html lang="en" data-theme={theme} className={`${GeistSans.variable} ${GeistMono.variable}`}>
       <body>

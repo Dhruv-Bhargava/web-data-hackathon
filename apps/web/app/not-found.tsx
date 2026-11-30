@@ -16,10 +16,11 @@ export default function NotFound() {
           </div>
         </div>
         <figure className="not-found-art">
-          <video controls loop muted playsInline preload="none" aria-label="Floating astronaut animation"
-            poster="https://media.giphy.com/media/5nkwQ6TSx9SgAHqtdi/200w_s.gif">
-            <source src="https://media.giphy.com/media/5nkwQ6TSx9SgAHqtdi/200w.mp4" type="video/mp4" />
-          </video>
+          <picture>
+            <source media="(prefers-reduced-motion: no-preference)" type="image/webp"
+              srcSet="https://media.giphy.com/media/5nkwQ6TSx9SgAHqtdi/200w.webp" />
+            <img src="https://media.giphy.com/media/5nkwQ6TSx9SgAHqtdi/200w_s.gif" alt="" />
+          </picture>
           <figcaption><a href="https://giphy.com/gifs/space-nasa-cyberpunk-5nkwQ6TSx9SgAHqtdi">kotutohum on GIPHY</a></figcaption>
         </figure>
       </section>

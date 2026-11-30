@@ -103,6 +103,7 @@ export function AppShell({ children, publicHeader, publicFooter, theme, name, cs
           </div>
         </header>
         {children}
+        {publicFooter}
       </div>
 
       <dialog ref={palette} className="app-palette" aria-labelledby="palette-title">
