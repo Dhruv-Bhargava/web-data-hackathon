@@ -29,14 +29,17 @@ def import_directory(db):
     for entity_id, name, kind in db.execute(select(Entity.id, Entity.name, Entity.kind).where(Entity.published.is_(True))):
         existing.setdefault((kind, identity(name, kind)), []).append(entity_id)
 
-    def source_data(entity_id, record):
-        url, title = record["url"], record["title"]
-        db.execute(insert(Source).values(url=url, title=title).on_conflict_do_nothing())
-        source_id = db.scalar(select(Source.id).where(Source.url == url))
-        for field, value in {"summary": record["summary"], **record["facts"]}.items():
-            if value:
-                db.execute(insert(Claim).values(entity_id=entity_id, source_id=source_id, field=field,
-                    value=value, status="source_checked", checked_on=date(2026, 11, 30)).on_conflict_do_nothing())
+    sources = {}
+    for record in records:
+        sources.setdefault(record["url"], {"url": record["url"], "title": record["title"]})
+    if not sources:
+        return
+    db.execute(insert(Source).values(list(sources.values())).on_conflict_do_nothing())
+    source_ids = dict(db.execute(select(Source.url, Source.id).where(Source.url.in_(sources))).tuples().all())
+    existing_sources = set(db.execute(select(Claim.entity_id, Claim.source_id)
+                                     .where(Claim.source_id.in_(source_ids.values()))).tuples().all())
+    affiliations = set(db.execute(select(Relationship.origin_id, Relationship.target_id)).tuples().all())
+    entities, claims, roles, links = [], [], {}, {}
 
     for record in sorted(records, key=lambda row: row["kind"] != "startup"):
         kind, name = record["kind"], record["name"]
@@ -49,24 +52,34 @@ def import_directory(db):
         if matches and kind == "person":
             candidate = matches[0]
             # A shared name is insufficient to join two professional identities.
-            same_affiliation = bool(len(related) == 1 and db.scalar(select(Relationship.origin_id).where(
-                Relationship.origin_id == candidate, Relationship.target_id == related[0]).limit(1)))
-            same_source = db.scalar(select(Source.id).join(Claim, Claim.source_id == Source.id)
-                                    .where(Claim.entity_id == candidate, Source.url == record["url"]).limit(1))
+            same_affiliation = bool(len(related) == 1 and (candidate, related[0]) in affiliations)
+            same_source = (candidate, source_ids[record["url"]]) in existing_sources
             if not same_affiliation and not same_source:
                 continue
         entity_id = matches[0] if matches else "rj-" + sha256(":".join(key).encode()).hexdigest()[:24]
         if not matches:
-            db.execute(insert(Entity).values(id=entity_id, kind=kind, name=name[:255],
+            entities.append(dict(id=entity_id, kind=kind, name=name[:255],
                 location=record["location"][:100], sector=record["sector"][:100], summary=record["summary"],
-                published=True).on_conflict_do_nothing())
+                published=True))
             existing[key] = [entity_id]
-        source_data(entity_id, record)
+        source_id = source_ids[record["url"]]
+        for field, value in {"summary": record["summary"], **record["facts"]}.items():
+            if value:
+                existing_sources.add((entity_id, source_id))
+                claims.append(dict(entity_id=entity_id, source_id=source_id, field=field, value=value,
+                                   status="source_checked", checked_on=date(2026, 11, 30)))
         if kind == "person":
-            db.execute(insert(Role).values(entity_id=entity_id, role="founder").on_conflict_do_nothing())
+            roles[entity_id] = dict(entity_id=entity_id, role="founder")
             if len(related) == 1 and record["url"] == "https://www.aicmuj.com/our-startups":
-                db.execute(insert(Relationship).values(origin_id=entity_id, target_id=related[0],
-                    kind="founded").on_conflict_do_nothing())
+                key = (entity_id, related[0])
+                affiliations.add(key)
+                links[key] = dict(origin_id=entity_id, target_id=related[0], kind="founded")
+
+    for model, rows in ((Entity, entities), (Claim, claims), (Role, list(roles.values())),
+                        (Relationship, list(links.values()))):
+        for offset in range(0, len(rows), 250):
+            db.execute(insert(model).values(rows[offset:offset + 250]).on_conflict_do_nothing())
+
 
 def import_growth(db):
     from growth_data import GROWTH, GROWTH_FOUNDERS

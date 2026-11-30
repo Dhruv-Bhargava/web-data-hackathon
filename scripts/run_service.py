@@ -14,8 +14,11 @@ API_ORIGIN = "http://127.0.0.1:8016"
 
 
 def migrate():
+    print("NODE0: applying database migrations", flush=True)
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=API, check=True)
+    print("NODE0: loading directory snapshot", flush=True)
     subprocess.run([sys.executable, "import_discovery.py", "--seed"], cwd=API, check=True)
+    print("NODE0: database startup complete", flush=True)
 
 
 def stop(_signum, _frame):
@@ -25,9 +28,16 @@ def stop(_signum, _frame):
 def main():
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
-    migrate()
     processes = []
     try:
+        web_environment = {
+            "PATH": os.environ.get("PATH", ""), "NODE_ENV": "production",
+            "PORT": os.environ.get("PORT", "8080"), "HOSTNAME": "0.0.0.0",
+            "API_BASE_URL": API_ORIGIN, "NEXT_TELEMETRY_DISABLED": "1",
+        }
+        # Bind immediately. /healthz remains unavailable until the API is ready.
+        processes.append(subprocess.Popen(["node", "server.js"], cwd=ROOT / "web", env=web_environment))
+        migrate()
         api = subprocess.Popen([sys.executable, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", "8016"], cwd=API)
         processes.append(api)
         for _ in range(60):
@@ -41,12 +51,6 @@ def main():
         else:
             raise RuntimeError("API readiness timed out")
         processes.append(subprocess.Popen([sys.executable, "research_worker.py"], cwd=API))
-        web_environment = {
-            "PATH": os.environ.get("PATH", ""), "NODE_ENV": "production",
-            "PORT": os.environ.get("PORT", "8080"), "HOSTNAME": "0.0.0.0",
-            "API_BASE_URL": API_ORIGIN, "NEXT_TELEMETRY_DISABLED": "1",
-        }
-        processes.append(subprocess.Popen(["node", "server.js"], cwd=ROOT / "web", env=web_environment))
         while all(process.poll() is None for process in processes):
             time.sleep(0.5)
         raise RuntimeError("A NODE0 service exited")
