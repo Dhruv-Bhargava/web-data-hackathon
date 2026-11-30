@@ -36,7 +36,7 @@ export function ProfileEnrichment({ initial, entityId, csrf }: {
     if (loading || !csrf) return;
     setLoading(true);
     setError("");
-    setStatus("Checking for profile updates…");
+    setStatus("Finding a LinkedIn match and checking for profile updates…");
     try {
       const response = await fetch("/account-api/enrich-profile", {
         method: "POST",
@@ -76,7 +76,7 @@ export function ProfileEnrichment({ initial, entityId, csrf }: {
       {!result.available ? <p>A matching LinkedIn profile is required to enrich this record.</p>
         : !result.configured ? <p>Profile enrichment is temporarily unavailable.</p>
           : !csrf ? <Button asChild variant="secondary" size="compact"><Link href="/login">Sign in to enrich</Link></Button>
-            : !result.updated_at && <p>Retrieve available public professional details from LinkedIn.</p>}
+            : !result.updated_at && <p>Find a matching LinkedIn profile and retrieve available public professional details.</p>}
       <p role="status" className={status ? undefined : "enrichment-status-empty"}>{status}</p>
       {error && <p role="alert">{error}</p>}
       <div aria-busy={loading} className="enrichment-sections">

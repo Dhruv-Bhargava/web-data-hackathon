@@ -21,8 +21,9 @@ from research_worker import ProviderFailure, provider_get, structured_rows
 
 router = APIRouter()
 CHANNEL = "profile_enrichment"
+FOUNDER_LOOKUP_CHANNEL = "founder_linkedin_serp"
 CACHE_TTL = timedelta(days=7)
-FOUNDER_RELATIONSHIPS = ("founder_of", "cofounder_cto_of", "founded")
+FOUNDER_RELATIONSHIPS = ("founder_of", "cofounder_of", "cofounder_cto_of", "founded")
 CURATED = {
     "manthan-koolwal": "https://www.linkedin.com/in/manthan-koolwal-19639115a/",
     "darshan-khandelwal": "https://www.linkedin.com/in/darshan-khandelwal-6b405b228/",
@@ -87,7 +88,7 @@ def profile_state(db, entity):
     saved = db.get(EnrichmentSnapshot, (entity.id, CHANNEL))
     if saved and (not saved.results or (identifiers and saved.results[0].get("profile_id") != slug)):
         saved = None
-    if company and not identifiers and saved:
+    if not identifiers and saved:
         slug = saved.results[0].get("profile_id")
     return company, slug, saved
 
@@ -97,7 +98,7 @@ def view_state(state):
         return None
     company, slug, saved = state
     return {
-        "available": bool(slug or company and SCRAPINGDOG_KEY),
+        "available": bool(slug or SCRAPINGDOG_KEY),
         "configured": bool(SCRAPINGDOG_KEY or os.getenv("ENRICHMENT_API_KEY", "").strip()),
         "updated_at": saved.fetched_at if saved else None,
         "provider": saved.results[0].get("provider", "EnrichmentAPI") if saved else None,
@@ -235,6 +236,55 @@ def discover_company(entity):
     return next(iter(candidates)) if len(candidates) == 1 else None
 
 
+def search_words(value):
+    return " ".join(re.findall(r"[^\W_]+", value.casefold()))
+
+
+def founder_linkedin_match(results, name, affiliations):
+    candidates = set()
+    for result in results[:10]:
+        slug = linkedin_id(result.get("link"), "in") or linkedin_id(result.get("redirect_link"), "in")
+        title = f" {search_words(text_value(result.get('title')))} "
+        evidence = title + search_words(text_value(result.get("snippet"))) + " "
+        if slug and f" {name} " in title and any(f" {term} " in evidence for term in affiliations):
+            candidates.add(slug)
+    return next(iter(candidates)) if len(candidates) == 1 else None
+
+
+def discover_founder(db, entity):
+    companies = list(db.scalars(select(Entity.name).join(Relationship, Relationship.target_id == Entity.id)
+        .where(Relationship.origin_id == entity.id, Relationship.kind.in_(FOUNDER_RELATIONSHIPS),
+               Entity.published.is_(True)).order_by(Entity.name).limit(5)))
+    affiliations = sorted({term for company in companies for part in re.split(r"[()]", company)
+                           if len(term := search_words(part)) >= 3}, key=lambda term: (len(term), term))
+    if not affiliations and (locality := search_words(entity.location.split(",")[0])):
+        affiliations = [locality]
+    name = search_words(entity.name)
+    if len(name.split()) < 2 or not affiliations:
+        return None
+
+    signature = [name, *affiliations]
+    now = datetime.now(timezone.utc)
+    # The lookup is reusable even if the enrichment provider rejects a later request.
+    with Session.begin() as lookup_db:
+        snapshot = lookup_db.get(EnrichmentSnapshot, (entity.id, FOUNDER_LOOKUP_CHANNEL))
+        entry = snapshot.results[0] if snapshot and snapshot.results else {}
+        if entry.get("query") == signature and now - snapshot.fetched_at < CACHE_TTL:
+            return entry.get("profile_id")
+        context = " OR ".join(f'"{term}"' for term in affiliations[:5])
+        with httpx.Client(timeout=httpx.Timeout(18, connect=6)) as client:
+            results = structured_rows(client, "/google", {
+                "query": f'"{name}" ({context}) site:linkedin.com/in/', "country": "in",
+            }, "organic_results", "organic_data")
+        slug = founder_linkedin_match(results, name, affiliations)
+        if snapshot is None:
+            snapshot = EnrichmentSnapshot(entity_id=entity.id, channel=FOUNDER_LOOKUP_CHANNEL)
+            lookup_db.add(snapshot)
+        snapshot.results = [{"query": signature, "profile_id": slug}]
+        snapshot.fetched_at = now
+        return slug
+
+
 def verify_company(data, expected):
     if expected:
         name = text_value(data.get("company_name") or data.get("name"))
@@ -297,24 +347,24 @@ def enrich(entity_id):
         if not locked:
             raise HTTPException(409, "Enrichment is already running for this profile. Try again shortly.")
         state = profile_state(db, entity)
-        if not state or not (state[1] or state[0] and SCRAPINGDOG_KEY):
+        if not state or not (state[1] or SCRAPINGDOG_KEY):
             raise HTTPException(422, "A source-checked LinkedIn profile is required.")
         company, slug, saved = state
         cached = view_state(state)
         key = os.getenv("ENRICHMENT_API_KEY", "").strip()
         if cached["fresh"] and (not key or cached["provider"] == "EnrichmentAPI"):
             return cached
-        discovered = company and not slug
+        discovered = not slug
         if discovered:
             try:
-                slug = discover_company(entity)
+                slug = discover_company(entity) if company else discover_founder(db, entity)
             except ProviderFailure:
                 raise HTTPException(502, "LinkedIn discovery is temporarily unavailable.") from None
             if not slug:
-                raise HTTPException(422, "No unambiguous LinkedIn company match was found.")
+                raise HTTPException(422, "No unambiguous LinkedIn profile match was found.")
         if not SCRAPINGDOG_KEY and not key:
             raise HTTPException(503, "Profile enrichment is not configured.")
-        expected = entity if discovered else None
+        expected = entity if company and discovered else None
         if key:
             sections = retrieve(company, slug, key, expected)
             provider = "EnrichmentAPI"
