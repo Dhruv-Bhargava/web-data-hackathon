@@ -12,6 +12,7 @@ from accounts import setup_accounts
 from password_auth import router as password_router
 from research import router as research_router
 from projects import router as projects_router
+from profile_enrichment import CHANNEL, profile_state, router as enrichment_router, view_state
 from database import Session
 from models import Claim, EnrichmentSnapshot, Entity, Relationship, Role, Source
 
@@ -76,6 +77,7 @@ class Profile(DirectoryEntry):
     founders: list[RelatedProfile]
     related: list[RelatedProfile]
     social_profiles: list[VerifiedSocialProfile]
+    enrichment: dict | None = None
 
 
 app = FastAPI(title="NODE0 API", version="0.2.0")
@@ -83,6 +85,7 @@ setup_accounts(app)
 app.include_router(password_router)
 app.include_router(research_router)
 app.include_router(projects_router)
+app.include_router(enrichment_router)
 
 FOUNDING_RELATIONSHIPS = ("founder_of", "cofounder_of", "cofounder_cto_of", "founded")
 
@@ -180,6 +183,7 @@ def entity_profile(entity_id: str) -> Profile:
             founders=founders,
             related=related_profiles(session, entity_id),
             social_profiles=official_social_profiles(session, entity_id),
+            enrichment=view_state(profile_state(session, entity)),
         )
 
 
@@ -196,7 +200,7 @@ def db_founders(session, entity_id):
 
 def official_social_profiles(session, entity_id):
     rows = session.scalars(select(EnrichmentSnapshot)
-                           .where(EnrichmentSnapshot.entity_id == entity_id)
+                           .where(EnrichmentSnapshot.entity_id == entity_id, EnrichmentSnapshot.channel != CHANNEL)
                            .order_by(EnrichmentSnapshot.channel))
     return [
         VerifiedSocialProfile(channel=row.channel, url=result["url"], title=result["title"],

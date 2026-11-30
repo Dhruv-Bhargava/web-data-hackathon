@@ -1,0 +1,243 @@
+"""On-demand EnrichmentAPI snapshots for published founder and startup profiles."""
+
+import json
+import os
+import re
+from datetime import datetime, timedelta, timezone
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode, urlsplit
+from urllib.request import HTTPRedirectHandler, build_opener
+
+from fastapi import APIRouter, HTTPException, Request
+from sqlalchemy import func, select
+from starlette.concurrency import run_in_threadpool
+
+from accounts import authorized_form
+from database import Session
+from models import Claim, EnrichmentSnapshot, Entity, Relationship, Role, Source
+
+router = APIRouter()
+CHANNEL = "profile_enrichment"
+CACHE_TTL = timedelta(days=7)
+FOUNDER_RELATIONSHIPS = ("founder_of", "cofounder_cto_of", "founded")
+CURATED = {
+    "manthan-koolwal": "https://www.linkedin.com/in/manthan-koolwal-19639115a/",
+    "darshan-khandelwal": "https://www.linkedin.com/in/darshan-khandelwal-6b405b228/",
+}
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def public_url(value):
+    if not isinstance(value, str) or len(value) > 2048 or any(c.isspace() or ord(c) < 32 for c in value):
+        return None
+    try:
+        url = urlsplit(value)
+        if url.scheme == "https" and url.hostname and not url.username and not url.password:
+            return value
+    except ValueError:
+        pass
+    return None
+
+
+def linkedin_id(value, prefix):
+    url = urlsplit(public_url(value) or "")
+    if url.hostname not in ("linkedin.com", "www.linkedin.com") and not (
+        url.hostname and url.hostname.endswith(".linkedin.com")
+    ):
+        return None
+    match = re.fullmatch(rf"/{prefix}/([a-zA-Z0-9][a-zA-Z0-9_-]{{0,127}})/?", url.path)
+    return match[1].lower() if match else None
+
+
+def profile_state(db, entity):
+    company = entity.kind == "startup"
+    if not company:
+        founder = entity.kind == "person" and (
+            db.get(Role, (entity.id, "founder")) is not None
+            or db.scalar(select(Relationship.origin_id).where(
+                Relationship.origin_id == entity.id,
+                Relationship.kind.in_(FOUNDER_RELATIONSHIPS),
+            ).limit(1)) is not None
+        )
+        if not founder:
+            return None
+    prefix = "company" if company else "in"
+    urls = list(db.scalars(
+        select(Source.url).join(Claim, Claim.source_id == Source.id)
+        .where(Claim.entity_id == entity.id, Claim.status == "source_checked")
+    ))
+    official = db.get(EnrichmentSnapshot, (entity.id, "linkedin"))
+    if official:
+        urls.extend(row.get("url") for row in official.results if row.get("verification") == "official_link")
+    if entity.id in CURATED:
+        urls.append(CURATED[entity.id])
+    identifiers = {slug for url in urls if (slug := linkedin_id(url, prefix))}
+    slug = next(iter(identifiers)) if len(identifiers) == 1 else None
+    saved = db.get(EnrichmentSnapshot, (entity.id, CHANNEL))
+    if saved and (not slug or not saved.results or saved.results[0].get("profile_id") != slug):
+        saved = None
+    return company, slug, saved
+
+
+def view_state(state):
+    if state is None:
+        return None
+    _, slug, saved = state
+    return {
+        "available": bool(slug),
+        "configured": bool(os.getenv("ENRICHMENT_API_KEY", "").strip()),
+        "updated_at": saved.fetched_at if saved else None,
+        "fresh": bool(saved and datetime.now(timezone.utc) - saved.fetched_at < CACHE_TTL),
+        "sections": saved.results[0]["sections"] if saved else [],
+    }
+
+
+def text_value(value):
+    if isinstance(value, str):
+        return value.strip()[:4000]
+    if type(value) in (int, float):
+        return str(value)
+    if isinstance(value, list):
+        return ", ".join(filter(None, (text_value(item) for item in value[:24] if isinstance(item, str))))
+    return ""
+
+
+def fields(data, mapping):
+    return [{"label": label, "value": value} for key, label in mapping if (value := text_value(data.get(key)))]
+
+
+def rows(data, keys, title_keys, mapping, url_key=None):
+    result = []
+    for key in keys:
+        entries = data.get(key)
+        if not isinstance(entries, list):
+            continue
+        for item in entries[:20]:
+            if isinstance(item, str) and (title := text_value(item)):
+                result.append({"title": title, "fields": []})
+            elif isinstance(item, dict):
+                title = next((value for k in title_keys if (value := text_value(item.get(k)))), "")
+                if title:
+                    result.append({"title": title, "fields": fields(item, mapping),
+                                   "url": public_url(item.get(url_key)) if url_key else None})
+    return result
+
+
+def structured_profile(data, company, source):
+    sections = []
+
+    def add(title, facts=(), entries=()):
+        if facts or entries:
+            sections.append({"title": title, "fields": list(facts), "entries": list(entries)})
+
+    if company:
+        add("Company overview", fields(data, (
+            ("tagline", "Tagline"), ("about", "About"), ("industry", "Industry"),
+            ("industries", "Industries"), ("company_size", "Company size"),
+            ("company_size_on_linkedin", "Employees on LinkedIn"), ("employee_count", "Employee count"),
+            ("type", "Company type"), ("headquarters", "Headquarters"),
+            ("founded", "Founded"), ("specialties", "Specialties"),
+        )))
+        add("Leadership", entries=rows(data, ("leadership", "executives"), ("name", "full_name"),
+                                       (("title", "Title"), ("role", "Role")), "linkedin_url"))
+        funding = data.get("funding")
+        facts = fields(data, (("total_funding", "Total funding"), ("funding_stage", "Stage")))
+        if isinstance(funding, dict):
+            facts += fields(funding, (("total_raised", "Total raised"), ("currency", "Currency"),
+                                      ("last_round_type", "Latest round"), ("last_round_date", "Latest round date")))
+        elif isinstance(funding, str) and funding.strip():
+            facts += [{"label": "Funding", "value": text_value(funding)}]
+        add("Funding", facts, rows(data, ("funding_rounds",), ("name", "type", "round"),
+                                   (("amount", "Amount"), ("date", "Date"))))
+    else:
+        add("Professional overview", fields(data, (("current_role", "Current role"),
+            ("current_company", "Company"), ("location", "Location"), ("headline", "Headline"))))
+        dates = (("start_date", "From"), ("end_date", "To"))
+        add("Professional experience", entries=rows(data, ("experience",), ("title", "company"),
+            (("company", "Company"), ("location", "Location"), *dates, ("description", "Details"))))
+        add("Education", entries=rows(data, ("education",), ("institution", "school"),
+            (("degree", "Degree"), ("field", "Field"), ("start_year", "From"), ("end_year", "To"), *dates)))
+        add("Skills", entries=rows(data, ("skills",), ("name", "skill"), ()))
+        add("Achievements", entries=rows(data, ("achievements", "honors", "awards", "certifications"),
+            ("title", "name"), (("issuer", "Issuer"), ("date", "Date"), ("description", "Details")), "url"))
+    if not sections:
+        raise HTTPException(502, "The provider returned no usable profile details.")
+    links = [{"title": "LinkedIn profile", "url": source, "fields": []}]
+    for key, label in (("website", "Website"), ("github_url", "GitHub"), ("twitter_url", "X")):
+        if url := public_url(data.get(key)):
+            links.append({"title": label, "url": url, "fields": []})
+    add("Professional links" if not company else "Company links", entries=links)
+    return sections
+
+
+def retrieve(company, slug, key):
+    endpoint, param, prefix = ("company", "company_id", "company") if company else ("person", "profile_id", "in")
+    source = f"https://www.linkedin.com/{prefix}/{slug}/"
+    query = urlencode({param: slug, "api_key": key})
+    try:
+        with build_opener(NoRedirect()).open(f"https://api.enrichmentapi.io/{endpoint}?{query}", timeout=65) as response:
+            data = json.loads(response.read(2_000_001))
+    except HTTPError as error:
+        if error.code in (404, 410):
+            raise HTTPException(404, "The provider could not find this profile.") from None
+        if error.code == 429:
+            raise HTTPException(429, "The provider is busy. Try again later.") from None
+        if error.code in (401, 403):
+            raise HTTPException(503, "Enrichment credentials or provider credits are unavailable.") from None
+        if error.code in (408, 504):
+            raise HTTPException(504, "The provider timed out. Try again later.") from None
+        raise HTTPException(502, "The enrichment provider could not complete the request.") from None
+    except (URLError, TimeoutError, ValueError):
+        raise HTTPException(502, "The enrichment provider is temporarily unavailable.") from None
+    if isinstance(data, list) and len(data) == 1:
+        data = data[0]
+    if not isinstance(data, dict):
+        raise HTTPException(502, "Unexpected enrichment response.")
+    identity = data.get("company_link" if company else "linkedin_url")
+    if linkedin_id(identity, prefix) != slug:
+        raise HTTPException(502, "The provider did not return a matching profile.")
+    return structured_profile(data, company, source)
+
+
+def enrich(entity_id):
+    with Session.begin() as db:
+        entity = db.get(Entity, entity_id)
+        if not entity or not entity.published:
+            raise HTTPException(404, "Profile not found.")
+        locked = db.scalar(select(func.pg_try_advisory_xact_lock(
+            func.hashtextextended(f"node0:{entity_id}:{CHANNEL}", 0)
+        )))
+        if not locked:
+            raise HTTPException(409, "Enrichment is already running for this profile. Try again shortly.")
+        state = profile_state(db, entity)
+        if not state or not state[1]:
+            raise HTTPException(422, "A source-checked LinkedIn profile is required.")
+        company, slug, saved = state
+        cached = view_state(state)
+        if cached["fresh"]:
+            return cached
+        key = os.getenv("ENRICHMENT_API_KEY", "").strip()
+        if not key:
+            raise HTTPException(503, "Profile enrichment is not configured.")
+        sections = retrieve(company, slug, key)
+        if saved is None:
+            saved = db.get(EnrichmentSnapshot, (entity_id, CHANNEL))
+        if saved is None:
+            saved = EnrichmentSnapshot(entity_id=entity_id, channel=CHANNEL)
+            db.add(saved)
+        saved.fetched_at = datetime.now(timezone.utc)
+        saved.results = [{"profile_id": slug, "sections": sections}]
+        return view_state((company, slug, saved))
+
+
+@router.post("/account-api/enrich-profile")
+async def enrich_profile(request: Request):
+    _, form = await authorized_form(request)
+    entity_id = form.get("entity_id")
+    if not isinstance(entity_id, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", entity_id):
+        raise HTTPException(422, "Invalid profile identifier.")
+    return await run_in_threadpool(enrich, entity_id)
