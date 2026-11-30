@@ -14,9 +14,9 @@ const errors = {
 };
 
 export default async function Research({ searchParams }: {
-  searchParams: Promise<{ id?: string; error?: keyof typeof errors }>;
+  searchParams: Promise<{ id?: string; error?: keyof typeof errors; q?: string }>;
 }) {
-  const { id, error } = await searchParams;
+  const { id, error, q } = await searchParams;
   const account = await getAccount();
   if (!account) return (
     <main id="main-content" className="account-page">
@@ -35,7 +35,7 @@ export default async function Research({ searchParams }: {
       <h1>AI Discovery Assistant</h1>
       <p>Research Jaipur companies and organisations using published directory evidence and live sources where enabled.</p>
       {error && errors[error] && <Notice tone="error">{errors[error]}</Notice>}
-      <form className="account-form" action="/account-api/research" method="post">
+      <form id="new-research" className="account-form" action="/account-api/research" method="post">
         <input type="hidden" name="csrf" value={account.csrf} />
                 <label>Discovery focus <select name="mode">
           <option value="auto">Choose based on my question</option>
@@ -44,7 +44,7 @@ export default async function Research({ searchParams }: {
           <option value="partners">Business partners</option>
           <option value="founders">Founders</option>
         </select></label>
-        <label>What are you looking for? <textarea name="question" minLength={5} maxLength={370} required rows={3}
+        <label>What are you looking for? <textarea name="question" defaultValue={typeof q === "string" ? q.slice(0, 370) : undefined} minLength={5} maxLength={370} required rows={3}
           placeholder="Find early-stage investors in Jaipur for a B2B SaaS company." /></label>
         <Button type="submit">Start research</Button>
       </form>

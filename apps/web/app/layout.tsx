@@ -1,8 +1,15 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { GeistSans } from "geist/font/sans";
+import { GeistMono } from "geist/font/mono";
+import { ArrowUpRight } from "lucide-react";
+import { AppShell } from "./app-shell";
+import { getAccount } from "./account";
+import { Button } from "./ui/button";
+import { ThemeToggle } from "./ui/theme-toggle";
 import "./ui/tokens.css";
 import "./styles.css";
 import "./ui/components.css";
@@ -14,11 +21,10 @@ export const metadata: Metadata = {
   icons: { icon: "/brand/node0-mark.svg" },
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
-  return (
-    <html lang="en" className={GeistSans.variable}>
-      <body>
-        <a className="skip-link" href="#main-content">Skip to content</a>
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const [cookieStore, account] = await Promise.all([cookies(), getAccount().catch(() => null)]);
+  const theme = cookieStore.get("node0_theme")?.value === "light" ? "light" : "dark";
+  const publicHeader = (
         <header className="site-header">
           <div className="shell header-inner">
             <Link className="wordmark" href="/">
@@ -28,16 +34,29 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <nav aria-label="Main navigation">
               <Link href="/discover">Discover</Link>
               <Link href="/research">Research</Link>
-              <Link href="/projects">Projects</Link>
-              <Link className="nav-sign-in" href="/login">Sign in</Link>
-              <Link className="nav-account" href="/onboarding">Get started <span aria-hidden="true">↗</span></Link>
+              {account?.onboarding_pending ? <Link href="/onboarding">Finish setup</Link> : account ? <Link href="/projects">Projects</Link> : <>
+                <Link href="/projects">Projects</Link>
+                <Link className="nav-sign-in" href="/login">Sign in</Link>
+                <Button asChild size="compact"><Link href="/onboarding">Get started <ArrowUpRight size={15} aria-hidden="true" /></Link></Button>
+              </>}
+              <ThemeToggle initialTheme={theme} />
             </nav>
           </div>
         </header>
-        {children}
+  );
+  const publicFooter = (
         <footer className="site-footer">
           <div className="shell footer-inner"><Link className="wordmark" href="/">NODE0</Link><span>Jaipur’s startup directory</span></div>
         </footer>
+  );
+  return (
+    <html lang="en" data-theme={theme} className={`${GeistSans.variable} ${GeistMono.variable}`}>
+      <body>
+        <a className="skip-link" href="#main-content">Skip to content</a>
+        {account && !account.onboarding_pending
+          ? <AppShell theme={theme} name={account.profile?.name || "Your account"} csrf={account.csrf}
+              publicHeader={publicHeader} publicFooter={publicFooter}>{children}</AppShell>
+          : <>{publicHeader}{children}{publicFooter}</>}
       </body>
     </html>
   );

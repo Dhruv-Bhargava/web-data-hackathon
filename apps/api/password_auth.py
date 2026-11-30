@@ -56,7 +56,7 @@ def authenticate(email, password, operation, role, goals):
         encoded = salt.hex() + ":" + derive(password, salt).hex()
         with Session.begin() as db:
             statement = insert(Account).values(id=str(uuid4()), issuer=ISSUER, subject=email,
-                                               password_hash=encoded, **values)
+                                               password_hash=encoded, profile_details="{}", **values)
             id = db.scalar(statement.on_conflict_do_nothing(
                 index_elements=[Account.issuer, Account.subject],
             ).returning(Account.id))
@@ -70,7 +70,7 @@ def authenticate(email, password, operation, role, goals):
             return None, "credentials"
         for field, value in (values.items() if role else ()):
             setattr(account, field, value)
-        return account.id, ""
+        return account.id, "onboarding" if account.profile_details == "{}" else ""
 
 
 @router.post("/password")
@@ -111,8 +111,8 @@ async def password_login(request: Request):
         if account_id:
             request.session.clear()
             request.session.update(account=account_id, csrf=secrets.token_urlsafe(32))
-            if operation == "register":
-                return redirect(onboarding_path(role, goals))
+            if operation == "register" or error == "onboarding":
+                return redirect(onboarding_path(role, goals, destination))
             if returning:
                 return redirect(destination)
             return redirect(next_page(portal, goals, role))

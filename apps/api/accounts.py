@@ -95,7 +95,7 @@ def status():
 
 
 def intended_destination(value):
-    allowed = {"/", "/projects", "/research", "/ecosystems/new", "/claim-company"}
+    allowed = {"/", "/dashboard", "/projects", "/research", "/ecosystems/new", "/claim-company"}
     return value if value in allowed else "/"
 
 
@@ -130,6 +130,7 @@ def save_account(issuer, subject, intent):
         "id": str(uuid4()), "issuer": issuer, "subject": subject,
         "role": intent["role"], "portal": portal_for(intent["goals"]),
         "goals": json.dumps(intent["goals"]),
+        "profile_details": "{}",
     }
     statement = insert(Account).values(**values)
     with Session.begin() as db:
@@ -139,12 +140,13 @@ def save_account(issuer, subject, intent):
         if created:
             return created, True
         if intent.get("returning"):
-            existing = db.scalar(select(Account.id).where(Account.issuer == issuer, Account.subject == subject))
-            return existing, False
-        return db.scalar(statement.on_conflict_do_update(
+            existing = db.scalar(select(Account).where(Account.issuer == issuer, Account.subject == subject))
+            return existing.id, existing.profile_details == "{}"
+        record = db.execute(statement.on_conflict_do_update(
             index_elements=[Account.issuer, Account.subject],
             set_={key: values[key] for key in ("role", "portal", "goals")},
-        ).returning(Account.id)), False
+        ).returning(Account.id, Account.profile_details)).one()
+        return record.id, record.profile_details == "{}"
 
 
 @router.get("/callback")
@@ -163,16 +165,17 @@ async def callback(request: Request):
     request.session.clear()
     request.session.update(account=account_id, csrf=secrets.token_urlsafe(32))
     if created:
-        return redirect(onboarding_path("" if intent.get("returning") else intent["role"], intent["goals"]))
+        return redirect(onboarding_path("" if intent.get("returning") else intent["role"], intent["goals"], intent["next"]))
     if intent.get("returning"):
         return redirect(intent["next"])
     return redirect(next_page(portal_for(intent["goals"]), intent["goals"], intent["role"]))
 
 
-def onboarding_path(role, goals):
-    if not role:
-        return "/onboarding"
-    return "/onboarding?" + urlencode([("role", role), *(("goal", goal) for goal in goals)])
+def onboarding_path(role, goals, destination="/"):
+    params = [("role", role), *(("goal", goal) for goal in goals)] if role else []
+    if destination != "/":
+        params.append(("next", destination))
+    return "/onboarding?" + urlencode(params) if params else "/onboarding"
 
 
 @router.get("/me")
@@ -187,6 +190,7 @@ def me(request: Request):
         ).order_by(FounderClaim.company)).all()
     return {
         "profile": json.loads(account.profile_details or "{}"),
+        "onboarding_pending": account.profile_details == "{}",
         "role": account.role, "portal": account.portal, "goals": json.loads(account.goals),
         "csrf": request.session["csrf"],
         "ecosystems": [
@@ -249,18 +253,21 @@ async def create_claim(request: Request):
 
 @router.post("/onboarding")
 async def finish_onboarding(request: Request):
-    account, form = await authorized_form(request, max_fields=25)
+    account, form = await authorized_form(request, max_fields=26)
     roles = list(dict.fromkeys(form.getlist("role")))
     goals = list(dict.fromkeys(form.getlist("goal")))
     interests = list(dict.fromkeys(form.getlist("interest")))
     industries = {"AI", "SaaS", "FinTech", "EdTech", "Healthcare", "Sustainability"}
+    destination = intended_destination(str(form.get("next", "")))
     if not roles or not goals or not set(roles) <= ROLES or not set(goals) <= GOALS or not set(interests) <= industries:
-        return redirect("/onboarding?error=answers")
+        return redirect(onboarding_path("", [], destination) + ("&" if destination != "/" else "?") + "error=answers")
     profile = {key: str(form.get(key, "")).strip()[:limit] for key, limit in (
         ("name", 80), ("affiliation", 120), ("designation", 80), ("location", 100),
     )}
     profile.update(roles=roles, interests=interests)
     await run_in_threadpool(save_preferences, account.id, roles[0], goals, profile)
+    if destination != "/" and not {"list", "organize"}.intersection(goals):
+        return redirect(destination)
     return redirect(next_page(portal_for(goals), goals, roles[0]))
 
 

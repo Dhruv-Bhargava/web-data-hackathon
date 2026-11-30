@@ -1,6 +1,6 @@
 import { getAccount } from "../account";
 import { redirect } from "next/navigation";
-import { intentQuery, readIntent } from "../intent";
+import { accountDestination, intentQuery, readIntent } from "../intent";
 import { OnboardingForm } from "./form";
 
 export default async function Onboarding({ searchParams }: {
@@ -15,6 +15,7 @@ export default async function Onboarding({ searchParams }: {
     <main id="main-content" className="setup-page">
       <OnboardingForm role={values.role ?? (account?.profile?.roles?.length ? account.role : undefined)}
         selected={values.goal ?? (account?.profile?.roles?.length ? account.goals : undefined)} account={account}
+        destination={accountDestination(values.next)}
         editing={values.edit === "1"} submissionError={values.error === "sign-in"
           ? "Sign-in could not be completed. Please try again."
           : values.error === "answers" ? "Your preferences could not be saved. Check your selections and try again." : undefined} />
