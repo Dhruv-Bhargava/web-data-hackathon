@@ -12,4 +12,4 @@ Public discovery permits read-only browsing. Managed OIDC authentication gates p
 
 Next.js submits research requests to FastAPI. FastAPI will enqueue long-running jobs through Celery and Redis. Workers use Scrapingdog for public search and page retrieval, normalise candidates, retain source evidence and flag conflicts or ambiguous identities for review. Keep credentials server-side and bound retries, concurrency and provider spend. The research agent should consult stored evidence first and cite supporting sources for material factual claims. Profile ownership requires verified evidence and administrative approval.
 
-Public discovery uses the PostgreSQL seed set. The workbook import stages unpublished candidates for review. Authentication, Scrapingdog, workers and the research agent are subsequent milestones.
+Public discovery uses the PostgreSQL seed set. The workbook import stages unpublished candidates for review. Managed OIDC, account-scoped ecosystem creation and founder claim submission are implemented. Claim review, Scrapingdog, workers and the research agent are subsequent milestones.

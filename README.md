@@ -49,3 +49,11 @@ The dashboard opens NODE0 in its own Chromium window. Use Tab and Shift+Tab to c
 Each stream is saved in .startup-logs as JSON Lines with timestamps, levels and event types. Quitting closes the dashboard-owned web, API and browser processes. PostgreSQL stays running so the next launch can reuse it. Use `./dev-node0.ps1 -SmokeTest` to verify startup, console capture and keyboard navigation with headless Chromium.
 
 If the Chromium download is unavailable, set NODE0_CHROMIUM_EXECUTABLE to the full path of an existing Chromium executable before running the launcher.
+
+## Sign-in and first steps
+
+In the root .env, set OIDC_ISSUER_URL to the provider's exact HTTPS issuer, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET to its confidential web client credentials, and SESSION_SECRET to a randomly generated value of at least 32 characters. Set APP_BASE_URL to the browser-facing origin and register that origin plus /account-api/callback with the provider. For local development the default callback is http://localhost:3000/account-api/callback. Set APP_BASE_URL to the active web origin if the launcher chooses a different port. Restart the API after changing settings.
+
+Onboarding uses the three roles and seven purposes. When several purposes are selected, listing a company takes priority and opens the founder claim portal. Alumni discovery otherwise selects student login. Other selections use general login. An Organize an Event selection sends a signed-in student or general user to ecosystem creation. Those users can also create ecosystems from Home. Without organization or company-claim tasks, sign-in opens the matching directory category or Home.
+
+The student portal is selected by interest in alumni discovery. Founder claims are evidence submissions with pending review status. The public directory is available to guests. Sign-in requires a configured OIDC provider.

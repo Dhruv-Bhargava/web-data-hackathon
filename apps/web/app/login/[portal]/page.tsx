@@ -1,0 +1,41 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { accountStatus } from "../../account";
+import { goals, intentQuery, readIntent, roles } from "../../intent";
+
+const portals = {
+  student: ["Student login", "Sign in to explore college alumni and discover opportunities."],
+  founder: ["Founder account claim login", "Sign in to submit your company and supporting evidence for review."],
+  general: ["General login", "Sign in to continue with your selected activities."],
+};
+
+export default async function Portal({
+  params, searchParams,
+}: {
+  params: Promise<{ portal: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const route = await params;
+  const values = await searchParams;
+  const intent = readIntent(values.role, values.goal);
+  if (!intent) redirect("/onboarding");
+  if (route.portal !== intent.portal) redirect(`/login/${intent.portal}?${intentQuery(intent)}`);
+  const [title, description] = portals[intent.portal];
+  const status = await accountStatus();
+  const signIn = new URLSearchParams({ role: intent.role, goals: intent.goals.join(",") });
+  return (
+    <main className="account-page">
+      <h1>{title}</h1>
+      <p>{description}</p>
+      <h2>What you came to do</h2>
+      <p>{roles.find(([key]) => key === intent.role)?.[1]}</p>
+      <ul className="selected-goals">
+        {goals.filter(([key]) => intent.goals.includes(key)).map(([key, label]) => <li key={key}>{label}</li>)}
+      </ul>
+      {status.configured && status.origin ? (
+        <a className="action-link" href={`${status.origin}/account-api/start?${signIn}`}>Sign in securely</a>
+      ) : <p role="status">Sign-in is unavailable right now. You can still browse the directory.</p>}
+      <p><Link href={`/onboarding?edit=1&${intentQuery(intent)}`}>Change answers</Link></p>
+    </main>
+  );
+}

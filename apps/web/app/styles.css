@@ -19,3 +19,21 @@ li p { margin: 0; }
 form { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
 a { color: #78331d; text-underline-offset: .18em; }
 .pagination { display: flex; justify-content: space-between; gap: 1rem; }
+
+header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+header a { color: inherit; }
+header nav { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; }
+.account-page { max-width: 44rem; }
+.account-page h1 { font-size: clamp(2.25rem, 7vw, 3.5rem); }
+.account-form { grid-template-columns: 1fr; align-items: stretch; }
+.account-form fieldset { margin: 0; min-width: 0; border: 1px solid #d6cabb; border-radius: .5rem; padding: 1rem; }
+.account-form legend { font-weight: 700; padding: 0 .35rem; }
+.account-form .choice { display: flex; align-items: center; gap: .65rem; min-height: 2.5rem; font-weight: 500; }
+.account-form input[type=radio], .account-form input[type=checkbox] { width: 1.1rem; min-height: 1.1rem; accent-color: #8a3d24; }
+.account-form textarea { width: 100%; font: inherit; padding: .5rem .75rem; border-radius: .35rem; border: 1px solid #807365; background: #fffdf9; color: inherit; }
+.account-form button { width: fit-content; }
+.account-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; }
+.action-link { display: inline-block; padding: .55rem .85rem; border-radius: .35rem; background: #8a3d24; color: white; font-weight: 650; text-decoration: none; }
+.selected-goals { display: flex; flex-wrap: wrap; }
+.selected-goals li { padding: .35rem .65rem; }
+.ecosystem-list li { overflow-wrap: anywhere; }
