@@ -60,10 +60,15 @@ export default async function Research({ searchParams }: {
             <header>
               <h2 id="research-result">{job.question}</h2>
               <p role="status" className="research-run-status" data-status={job.status}>
-                {job.status === "queued" ? "Waiting for a research worker" : job.status === "running" ? "Research in progress" : job.status === "completed" ? "Research complete" : job.status}
+                {job.status === "queued" ? "Waiting for a research worker" : job.status === "running" ? "Research in progress" : job.status === "completed" ? "Research complete" : job.status === "cancelled" ? "Research cancelled" : job.status}
               </p>
             </header>
-            {active && <><ResearchRefresh /><p>The result will update here when the run finishes.</p></>}
+            {active && <><ResearchRefresh /><p>The result will update here when the run finishes.</p>
+              <form action="/account-api/research" method="post">
+                <input type="hidden" name="csrf" value={account.csrf} /><input type="hidden" name="id" value={job.id} />
+                <Button type="submit" name="operation" value="cancel" variant="secondary">Cancel research</Button>
+              </form>
+            </>}
             {job.error && <Notice tone={job.status === "failed" ? "error" : "info"}>{job.error}</Notice>}
             {!active && job.status === "completed" && <ResearchEvidence findings={job.findings} sources={job.sources} projects={projects ?? []} csrf={account.csrf} />}
             {!active && <Link href={`/research?${new URLSearchParams({ q: job.question })}#new-research`}>Refine this question</Link>}

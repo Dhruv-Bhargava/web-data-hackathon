@@ -1,7 +1,14 @@
 import Link from "next/link";
 import { directoryRequest, type Entity } from "../directory";
 
-type Profile = Entity & { evidence: { field: string; value: string; url: string; title: string }[] };
+type Profile = Entity & {
+  founders: { id: string; name: string }[];
+  evidence: { field: string; value: string; url: string; title: string; checked_on: string | null }[];
+};
+const comparisonFields = [
+  ["founded_on", "Founded"], ["business_model", "Business model"], ["product", "Products"],
+  ["funding", "Public funding"], ["hiring", "Hiring"], ["milestone", "Milestones"], ["partnership", "Partnerships"],
+] as const;
 
 export default async function Compare({ searchParams }: {
   searchParams: Promise<{ left?: string; right?: string }>;
@@ -36,6 +43,16 @@ export default async function Compare({ searchParams }: {
         {profile.map((item) => item && <section key={item.id} className="account-form">
           <h2><Link href={`/entities/${item.id}`}>{item.name}</Link></h2>
           <p>{item.location} · {item.sector}</p><p>{item.summary}</p>
+          <dl className="profile-facts">
+            <div><dt>Founders</dt><dd>{item.founders.length ? item.founders.map((founder) =>
+              <p key={founder.id}><Link href={`/entities/${founder.id}`}>{founder.name}</Link></p>) : "Not publicly available."}</dd></div>
+            {comparisonFields.map(([field, label]) => {
+              const facts = item.evidence.filter((entry) => entry.field === field);
+              return <div key={field}><dt>{label}</dt><dd>{facts.length ? facts.map((entry) =>
+                <p key={entry.url}>{entry.value} <a href={entry.url}>{entry.title}</a></p>) : "Not publicly available."}</dd></div>;
+            })}
+            <div><dt>Latest source check</dt><dd>{item.evidence.flatMap((entry) => entry.checked_on ? [entry.checked_on] : []).sort().at(-1) ?? "Unavailable"}</dd></div>
+          </dl>
           <h3>Sources</h3>
           <ul className="research-items">{item.evidence.map((entry) => (
             <li key={`${entry.field}-${entry.url}`}><a href={entry.url}>{entry.title}</a></li>

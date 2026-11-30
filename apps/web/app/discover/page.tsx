@@ -31,14 +31,15 @@ export default async function Discover({
   const kind = categories.find(([value]) => value === params.kind)?.[0] ?? "";
   const requestedPage = Number(read("page", 8));
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
-  const timing = kind === "event" && params.timing !== "all" ? "active" : "all";
+  const timing = kind === "event" ? params.timing === "past" || params.timing === "all" ? params.timing : "active" : "all";
   const view = params.view === "cards" ? "cards" : "table";
   const sort = params.sort === "name_desc" || params.sort === "sources" ? params.sort : "name";
   const sources = params.sources === "checked" ? "checked" : "any";
   const contact = params.contact === "true" ? "true" : "false";
-  const filters = { q, location, sector, kind, timing, view, sort, sources, contact };
+  const stage = kind === "investor" ? read("stage", 100) : "";
+  const filters = { q, location, sector, kind, timing, view, sort, sources, contact, stage };
   const limit = 12;
-  const query = new URLSearchParams({ q, location, sector, timing, sort, sources, contact,
+  const query = new URLSearchParams({ q, location, sector, timing, sort, sources, contact, stage,
     limit: String(limit), offset: String((page - 1) * limit) });
   if (kind) query.set("kind", kind);
   const [response, account] = await Promise.all([directoryRequest("/api/v1/entities", query), getAccount().catch(() => null)]);
@@ -52,11 +53,12 @@ export default async function Discover({
     ["q", q && `Search: ${q}`, ""], ["location", location && `Location: ${location}`, ""],
     ["sector", sector && `Sector: ${sector}`, ""], ["sources", sources === "checked" && "Checked sources", "any"],
     ["contact", contact === "true" && "Public contact", "false"],
+    ["stage", stage && `Stage: ${stage}`, ""],
   ] as const;
   const researchHref = q ? `/research?${new URLSearchParams({
     q: `Find ${q}${location ? ` in ${location}` : ""}${sector ? ` in the ${sector} sector` : ""}.`,
   })}#new-research` : "/research#new-research";
-  const canBroaden = !!q && Boolean(kind || location || sector || sources === "checked" || contact === "true");
+  const canBroaden = !!q && Boolean(kind || location || sector || stage || sources === "checked" || contact === "true");
 
   return (
     <main id="main-content" className="directory-page">
@@ -80,10 +82,11 @@ export default async function Discover({
         ))}
       </nav>
       {kind === "event" && <nav className="account-actions intro" aria-label="Event dates">
-        {([["active", "Ongoing and upcoming"], ["all", "All events"]] as const).map(([value, label]) => (
+        {([["active", "Ongoing and upcoming"], ["past", "Past events"], ["all", "All events"]] as const).map(([value, label]) => (
           <Link key={value} aria-current={timing === value ? "page" : undefined}
             href={href({ timing: value })}>{label}</Link>
         ))}
+        {account && <Link href="/bookmarks?kind=event">Saved events</Link>}
       </nav>}
       <div className="directory-layout">
         <details className="discovery-filters" open>
@@ -113,6 +116,9 @@ export default async function Discover({
             <option value="name_desc">Name Z–A</option><option value="sources">Most checked sources</option></select></label>
           <label className="choice"><input type="checkbox" name="sources" value="checked" defaultChecked={sources === "checked"} /> Has checked sources</label>
           <label className="choice"><input type="checkbox" name="contact" value="true" defaultChecked={contact === "true"} /> Has public contact</label>
+          {kind === "investor" && <label>Documented investment stage
+            <Input name="stage" defaultValue={stage} maxLength={100} placeholder="Seed" />
+          </label>}
           <Button type="submit">Apply filters</Button>
           {(kind || activeFilters.some(([, label]) => label)) && <Link href="/discover">Clear filters</Link>}
           </form>
@@ -136,7 +142,7 @@ export default async function Discover({
                 <p>{results.total ? "Go back to the first page of your results." : "Broaden your filters or research outside the published directory."}</p>
                 <div className="form-actions">
                   {!!q && !results.total && <Link href={researchHref}>Research {q}</Link>}
-                  <Link href={results.total ? href({ page: "1" }) : canBroaden ? href({ sector: "", location: "", kind: "", contact: "false", sources: "any" }) : "/discover"}>
+                  <Link href={results.total ? href({ page: "1" }) : canBroaden ? href({ sector: "", stage: "", location: "", kind: "", contact: "false", sources: "any" }) : "/discover"}>
                     {results.total ? "Back to first page" : canBroaden ? "Search without filters" : "Clear filters"}
                   </Link>
                 </div>

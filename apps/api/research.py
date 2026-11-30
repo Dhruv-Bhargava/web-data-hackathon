@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Request
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from starlette.concurrency import run_in_threadpool
 
 from accounts import authorized_form, redirect, require_account
@@ -36,6 +36,10 @@ def queue_job(owner_id, question):
 @router.post("/research")
 async def submit_research(request: Request):
     account, form = await authorized_form(request)
+    if form.get("operation") == "cancel":
+        job_id = str(form.get("id", ""))
+        await run_in_threadpool(cancel_job, account.id, job_id)
+        return redirect(f"/research?id={job_id}")
     question = str(form.get("question", "")).strip()
     if not 5 <= len(question) <= 400:
         return redirect("/research?error=question")
@@ -50,6 +54,16 @@ async def submit_research(request: Request):
     if job_id is None:
         return redirect("/research?error=limit")
     return redirect(f"/research?id={job_id}")
+
+
+def cancel_job(account_id, job_id):
+    if len(job_id) != 36 or any(char not in "0123456789abcdef-" for char in job_id):
+        raise HTTPException(422, "Invalid research job.")
+    with Session.begin() as db:
+        db.execute(update(ResearchJob).where(
+            ResearchJob.id == job_id, ResearchJob.owner_id == account_id,
+            ResearchJob.status.in_(("queued", "running")),
+        ).values(status="cancelled", error=""))
 
 
 @router.get("/research")
