@@ -1,5 +1,6 @@
 """Source-backed company analytics using the existing enrichment snapshot store."""
 
+import asyncio
 import json
 import os
 import re
@@ -17,9 +18,10 @@ from sqlalchemy.dialects.postgresql import insert
 from starlette.concurrency import run_in_threadpool
 
 from accounts import authorized_form
-from company_history import combine, editorial_report
+from company_history import combine, editorial_report, consolidate_rounds
 from profile_enrichment import linkedin_id, scrapingdog_profile
 from database import Session
+from entity_research_providers import ProviderError, Providers, provider_config
 from models import Claim, EnrichmentSnapshot, Entity, Source
 from research_worker import PageText
 
@@ -41,9 +43,13 @@ KINDS = Literal[
     "round_chart", "cumulative_chart", "distribution_chart", "trend_chart",
     "radar_chart", "comparison_chart", "overview", "founded", "website", "business_model",
     "leadership", "products", "customers", "mrr", "arr", "stores", "nondisclosure",
+    "profit", "market_size", "market_share", "industry_growth", "users", "offices", "job_openings",
 ]
-MONEY = {"round", "funding", "revenue", "valuation", "mrr", "arr"}
-NUMERIC = MONEY | {"employees", "growth", "markets", "stores"}
+MONEY = {"round", "funding", "revenue", "valuation", "mrr", "arr", "profit", "market_size"}
+COUNTS = {"employees": "people", "markets": "countries", "stores": "stores", "users": "users",
+          "customers": "customers", "offices": "offices", "job_openings": "open roles"}
+PERCENTAGES = {"growth", "market_share", "industry_growth"}
+NUMERIC = MONEY | COUNTS.keys() | PERCENTAGES
 
 
 class Extraction(BaseModel):
@@ -54,6 +60,9 @@ class Extraction(BaseModel):
     period: str = Field(default="", description="Exact date text from the quote. Omit if absent.")
     amount: str = Field(default="", description="Exact amount and unit text copied from the quote.")
     investors: list[str] = Field(default_factory=list)
+    lead_investors: list[str] = Field(default_factory=list)
+    date_basis: Literal["closed", "announced", "reported"] = "reported"
+    estimated: bool = False
     source: int
     quote: str = Field(description="Verbatim passage supporting this record.")
 
@@ -79,7 +88,8 @@ def snapshot(db, entity_id):
 
 
 def provider_keys():
-    return os.getenv("SCRAPINGDOG_API_KEY", "").strip(), os.getenv("GEMINI_API_KEY", "").strip()
+    config = provider_config()
+    return config.scrapingdog, config.gemini or config.openrouter
 
 
 @router.get("/api/v1/entities/{entity_id}/analytics")
@@ -185,6 +195,12 @@ or another explicit currency code; an unqualified dollar sign is ambiguous. Do n
 convert currencies, calculate figures, or populate gaps. Copy dates verbatim from quotes and
 never substitute article dates, fiscal years or search retrieval dates for an event date.
 Use round for discrete announced rounds and funding for explicitly reported lifetime totals.
+Set date_basis to announced or closed only when the quote establishes that association, otherwise reported.
+Identify explicitly led rounds separately from participating investors. Never count components or extensions
+as additional rounds when a disclosed headline total already includes them. Use a separate valuation
+observation for post-round valuation. Mark only explicitly estimated numbers as estimated.
+Use profit for net profit only, industry_growth for year-over-year industry revenue growth, and market_size
+for an explicitly named sector and geography. Keep exact job openings, offices, and users in separate series.
 Deduplicate syndicated rounds; omit round amounts if sources conflict. Use the round stage as
 label if known. Use employees for exact headcount, growth for year-over-year revenue growth
 only, and markets for the exact number of countries served. Express each meaningful historical
@@ -196,6 +212,9 @@ Use the metric key as its label. Include no contact details. A news record summa
 funding headline. Include evidence-backed qualitative SWOT and one cautious explanation per
 supported chart kind where possible. Qualitative explanations must not introduce financial
 figures or assert missing information. Return only the structured report."""
+    config = provider_config()
+    if config.openrouter and not config.gemini:
+        return openrouter_extract(config, instructions, context, sources)
     model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     try:
         response = httpx.post(
@@ -214,7 +233,21 @@ figures or assert missing information. Return only the structured report."""
         )
         return Report.model_validate_json(text).records[:100]
     except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError, ValidationError):
-        raise HTTPException(502, "Gemini could not produce a valid company report.") from None
+        if config.openrouter:
+            return openrouter_extract(config, instructions, context, sources)
+        raise HTTPException(502, "The extraction provider could not produce a valid company report.") from None
+
+
+def openrouter_extract(config, instructions, context, sources):
+    async def run():
+        async with httpx.AsyncClient(timeout=httpx.Timeout(38, connect=6), follow_redirects=False) as client:
+            providers = Providers(client, config._replace(gemini=""))
+            return await providers.structured(instructions, {"subject": context, "sources": sources}, Report)
+
+    try:
+        return asyncio.run(run()).records[:100]
+    except ProviderError:
+        raise HTTPException(502, "The extraction provider could not produce a valid company report.") from None
 
 
 def phrase(needle, haystack):
@@ -224,6 +257,9 @@ def phrase(needle, haystack):
 def parse_period(value, quote):
     if not phrase(value, quote):
         return None
+    if re.fullmatch(r"(?:19|20)\d\d-(?:0[1-9]|1[0-2])", value):
+        month = date.fromisoformat(value + "-01")
+        return value if month <= datetime.now(timezone.utc).date() else None
     if re.fullmatch(r"(?:19|20)\d\d", value):
         return value if int(value) <= datetime.now(timezone.utc).year else None
     for pattern in ("%Y-%m-%d", "%B %d, %Y", "%b %d, %Y", "%d %B %Y", "%d %b %Y", "%B %Y", "%b %Y"):
@@ -238,7 +274,7 @@ def parse_period(value, quote):
 
 MAGNITUDES = {
     "": 1, "k": 1000, "thousand": 1000, "lakh": 100000, "lakhs": 100000,
-    "million": 1000000, "m": 1000000, "crore": 10000000, "crores": 10000000,
+    "million": 1000000, "mn": 1000000, "m": 1000000, "crore": 10000000, "crores": 10000000,
     "billion": 1000000000, "bn": 1000000000, "b": 1000000000,
 }
 CURRENCIES = {"₹": "INR", "RS.": "INR", "RS": "INR", "US$": "USD", "€": "EUR", "£": "GBP",
@@ -252,6 +288,14 @@ METRIC_CONTEXT = {
     "mrr": (r"\bmrr\b|\bmonthly recurring revenue\b", r"\bmrr\b|\bmonthly recurring revenue\b"),
     "arr": (r"\barr\b|\bannual recurring revenue\b", r"\barr\b|\bannual recurring revenue\b"),
     "stores": (r"\boperates?\b|\bopened\b|\bhas\b", r"\bstores\b|\boutlets\b"),
+    "profit": (r"\bnet (?:profit|loss)\b", r"\b(?:in )?net (?:profit|loss)\b"),
+    "market_size": (r"\bmarket size\b|\bmarket was valued\b", r"\bmarket size\b"),
+    "market_share": (r"\bmarket share\b", r"\bmarket share\b|\bof the market\b"),
+    "industry_growth": (r"\bindustry revenue (?:growth|grew|rose|declined|fell)\b", r"\bindustry revenue growth\b"),
+    "customers": (r"\bserves?\b|\breached\b", r"\bcustomers\b"),
+    "users": (r"\bserves?\b|\breached\b", r"\b(?:active )?users\b"),
+    "offices": (r"\boperates?\b|\bhas\b", r"\boffices\b"),
+    "job_openings": (r"\badvertised\b|\bhas\b", r"\bjob openings\b|\bopen roles\b|\bvacancies\b"),
     "valuation": (r"\bvaluation\b|\bvalued\b", r"\bvaluation\b"),
     "employees": (r"\bemploys?\b|\bemployed\b|\bheadcount\b|\bworkforce\b", r"\bemployees\b|\bstaff\b"),
     "growth": (r"\brevenue (?:growth|grew|rose|increased|declined|fell|dropped)\b", r"\brevenue growth\b"),
@@ -271,7 +315,7 @@ def metric_context(kind, quote, amount_match):
     return bool(re.match(tail + "(?:" + right + ")", after, re.I))
 
 
-def parse_amount(kind, amount, quote):
+def parse_amount(kind, amount, quote, *, allow_estimate=False):
     if not amount or len(amount) > 60:
         return None, None
     magnitude_tokens = "|".join(key for key in MAGNITUDES if key)
@@ -283,13 +327,15 @@ def parse_amount(kind, amount, quote):
     if not match_in_quote or not metric_context(kind, quote, match_in_quote):
         return None, None
     prefix = quote[max(0, match_in_quote.start() - 30):match_in_quote.start()]
-    if re.search(r"(?:about|approximately|up to|more than|over|nearly|between|around|at least|under|~)\s*$", prefix, re.I):
+    if re.search(r"(?:up to|more than|over|nearly|between|at least|under)\s*$", prefix, re.I):
+        return None, None
+    if not allow_estimate and re.search(r"(?:about|approximately|around|~)\s*$", prefix, re.I):
         return None, None
     if re.search(r"[\d%]\s*(?:to|[-–]|and)\s*$", prefix, re.I):
         return None, None
     if kind == "funding" and not re.search(r"\bfunding\b|\braised\b|\bcapital\b", quote, re.I):
         return None, None
-    if kind == "growth" and not re.search(r"year.over.year|yoy|year.on.year", quote, re.I):
+    if kind in {"growth", "industry_growth"} and not re.search(r"year.over.year|yoy|year.on.year", quote, re.I):
         return None, None
     # Strip only explicitly supported currency and magnitude tokens, never guess a unit.
     currency = "|".join(map(re.escape, CURRENCIES))
@@ -308,19 +354,23 @@ def parse_amount(kind, amount, quote):
     unit = CURRENCIES.get((match["prefix"] or match["suffix"] or "").upper())
     if match["prefix"] and match["suffix"]:
         return None, None
-    if kind in MONEY and (not unit or value <= 0):
+    if kind in MONEY and (not unit or (kind != "profit" and value <= 0)):
         return None, None
-    if kind == "growth":
-        if re.search(r"declined|fell|decreased|contracted|dropped", quote, re.I) and value > 0:
+    if kind == "profit" and re.search(r"\bnet loss\b", quote, re.I):
+        value = -abs(value)
+    if kind == "market_share" and value > 100:
+        return None, None
+    if kind in PERCENTAGES:
+        if kind in {"growth", "industry_growth"} and re.search(r"declined|fell|decreased|contracted|dropped", quote, re.I) and value > 0:
             value = -value
         if match["prefix"] or match["magnitude"] or (match["suffix"] or "").lower() not in {"%", "percent"}:
             return None, None
         unit = "%"
-    if kind in {"employees", "markets", "stores"}:
+    if kind in COUNTS:
         if match["prefix"] or match["suffix"] or match["magnitude"] or value != value.to_integral_value():
             return None, None
-        unit = {"employees": "people", "markets": "countries", "stores": "stores"}[kind]
-    if abs(value) > 10**15 or (kind != "growth" and value < 0):
+        unit = COUNTS[kind]
+    if abs(value) > 10**15 or (kind not in {"profit", "growth", "industry_growth"} and value < 0):
         return None, None
     return float(value), unit
 
@@ -359,7 +409,16 @@ def validate_records(records, subject, sources):
             continue
         period = parse_period(clean(item.period, 40), quote)
         amount = clean(item.amount, 60)
-        value, unit = parse_amount(item.kind, amount, quote) if item.kind in NUMERIC else (None, None)
+        numeric_quote = re.sub(r"\b(?:approximately|about|around)\s+(?=" + re.escape(amount) + ")", "",
+                               quote, flags=re.I) if item.estimated and amount else quote
+        value, unit = parse_amount(item.kind, amount, numeric_quote, allow_estimate=item.estimated) \
+            if item.kind in NUMERIC else (None, None)
+        if item.kind in NUMERIC and item.estimated and not re.search(
+            r"estimated|forecast|projection|approximately|about", quote, re.I
+        ):
+            continue
+        if item.kind == "revenue" and re.search(r"run.rate|recurring revenue|\bMRR\b|\bARR\b", quote, re.I):
+            continue
         if item.kind not in {"round"} and item.kind in NUMERIC and value is None:
             continue
         # Dates and amounts are server validated. Free-form Gemini copy is presented as analysis.
@@ -371,7 +430,8 @@ def validate_records(records, subject, sources):
             if re.search(r"[\d$€£₹%]", label):
                 label = source["title"] if item.kind == "news" else item.kind.capitalize()
         key = (item.kind, name, period, label.casefold() if item.kind in {"news", "acquisition",
-               "partnership", "expansion", "launch"} else "", item.source if item.kind == "news" else 0)
+               "partnership", "expansion", "launch"} else "", item.source if item.kind in {"news", "round"} else 0,
+               label.casefold() if item.kind == "round" else "")
         detail = clean(item.detail, 450)
         if item.kind in NUMERIC:
             detail = ""
@@ -381,13 +441,23 @@ def validate_records(records, subject, sources):
             detail = ""
         if item.kind in NUMERIC - {"round"}:
             label = item.kind.capitalize()
+        leads = [clean(investor, 100) for investor in item.lead_investors[:12]
+                 if (name_in_quote := clean(investor, 100)) and (
+                     re.search(r"\bled by\s+" + re.escape(name_in_quote), quote, re.I)
+                     or re.search(re.escape(name_in_quote) + r"\s+led\b", quote, re.I))]
+        basis = item.date_basis
+        if basis == "closed" and not re.search(r"\bclos(?:ed|ing)\b", quote, re.I):
+            basis = "reported"
+        if basis == "announced" and not re.search(r"\bannounc", quote, re.I):
+            basis = "reported"
         row = {
             "kind": item.kind, "company": name, "label": label, "detail": detail,
             "period": period, "value": value, "unit": unit,
-            "amount": ("-" + amount if item.kind == "growth" and value < 0 and not amount.startswith("-") else amount)
+            "amount": ("-" + amount if item.kind in {"profit", "growth", "industry_growth"} and value < 0 and not amount.startswith("-") else amount)
             if value is not None else "",
             "investors": list(dict.fromkeys(clean(i, 100) for i in item.investors[:12] if phrase(clean(i, 100), quote))),
-            "source": item.source, "quote": quote,
+            "source": item.source, "quote": quote, "lead_investors": leads,
+            "date_basis": basis, "quality": "estimated" if item.estimated else "reported",
         }
         if key in accepted:
             prior = accepted[key]
@@ -401,16 +471,16 @@ def validate_records(records, subject, sources):
                 accepted[key] = None
         else:
             accepted[key] = row
-    return [row for row in accepted.values() if row]
+    return consolidate_rounds([row for row in accepted.values() if row], sources)
 
 
-def reserve(entity_id):
+def reserve(entity_id, *, force=False):
     now = datetime.now(timezone.utc)
     with Session.begin() as db:
         entity = company_record(db, entity_id)
         db.execute(select(func.pg_advisory_xact_lock(203615)))
         current = snapshot(db, entity_id)
-        if current and datetime.fromisoformat(current["updated_at"]) > now - TTL:
+        if current and datetime.fromisoformat(current["updated_at"]) > now - (timedelta(hours=1) if force else TTL):
             return current, None
         recent = db.get(EnrichmentSnapshot, (entity_id, ATTEMPT))
         if recent and recent.fetched_at > now - RETRY_DELAY:
@@ -443,8 +513,8 @@ def reserve(entity_id):
         return None, (context, sources)
 
 
-def refresh(entity_id, keys):
-    cached, work = reserve(entity_id)
+def refresh(entity_id, keys, *, force=False):
+    cached, work = reserve(entity_id, force=force)
     if cached:
         return cached
     context, directory = work
@@ -457,7 +527,10 @@ def refresh(entity_id, keys):
         "company": ("google/", "(official website OR founded OR business model)", False),
         "leadership": ("google/", "(founders OR cofounders OR leadership OR CEO)", False),
         "products": ("google/", "(products OR services OR customers)", False),
-        "metrics": ("google/", "(revenue OR employees OR store count OR recurring revenue)", False),
+        "metrics": ("google/", "(annual report OR revenue OR net profit OR valuation)", False),
+        "workforce": ("google/", "(employee headcount OR workforce OR open roles)", False),
+        "operating": ("google/", "(customers OR active users OR store count OR offices)", False),
+        "market": ("google/", "(market share OR industry revenue growth OR market size) " + context["sector"], False),
         "linkedin": ("google/", "site:linkedin.com/company", False),
         "competitors": ("google/", "competitors alternatives " + context["sector"], False),
     }
@@ -566,14 +639,14 @@ def refresh(entity_id, keys):
     return report
 
 
-def enqueue(entity_id):
+def enqueue(entity_id, *, force=False):
     now = datetime.now(timezone.utc)
     with Session.begin() as db:
         entity = company_record(db, entity_id)
         live = snapshot(db, entity_id)
-        if not live or datetime.fromisoformat(live["updated_at"]) <= now - TTL:
+        if not live or datetime.fromisoformat(live["updated_at"]) <= now - (timedelta(hours=1) if force else TTL):
             statement = insert(EnrichmentSnapshot).values(
-                entity_id=entity_id, channel=JOB, fetched_at=now, results=[{"status": "queued"}],
+                entity_id=entity_id, channel=JOB, fetched_at=now, results=[{"status": "queued", "force": force}],
             )
             db.execute(statement.on_conflict_do_update(
                 index_elements=[EnrichmentSnapshot.entity_id, EnrichmentSnapshot.channel],
@@ -581,6 +654,7 @@ def enqueue(entity_id):
                 where=EnrichmentSnapshot.results[0]["status"].astext.not_in(("queued", "running"))
                 & (EnrichmentSnapshot.fetched_at <= now - RETRY_DELAY),
             ))
+            db.expire_all()
         return analytics_state(db, entity)
 
 
@@ -599,15 +673,16 @@ def run_next_company_analytics():
             return False
         entity_id = job.entity_id
         job.fetched_at = now
-        job.results = [{"status": "running"}]
+        force = bool(job.results[0].get("force"))
+        job.results = [{"status": "running", "force": force}]
     retry = None
     try:
-        refresh(entity_id, keys)
+        refresh(entity_id, keys, force=force)
         outcome = {"status": "completed"}
     except HTTPException as error:
         if error.status_code == 429:
             retry = datetime.now(timezone.utc) + RETRY_DELAY
-            outcome = {"status": "queued"}
+            outcome = {"status": "queued", "force": force}
         else:
             outcome = {"status": "failed", "error": str(error.detail)}
     except Exception:

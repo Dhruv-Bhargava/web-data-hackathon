@@ -46,3 +46,6 @@
 .analytics-peers input { margin-top: .3rem; accent-color: var(--accent); }
 .analytics-peers small { display: block; color: var(--muted); }
 @media (max-width: 680px) { .analytics-grid { grid-template-columns: minmax(0, 1fr); } }
+.analytics-range { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.analytics-range button { min-width: 2.6rem; }
+.analytics-tooltip { background: var(--surface); color: var(--ink); padding: .55rem .75rem; border: 1px solid var(--control); border-radius: var(--radius); }

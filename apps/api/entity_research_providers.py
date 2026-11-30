@@ -196,7 +196,12 @@ class Providers:
             "For office_coordinates only copy an explicitly published decimal latitude,longitude pair for a public company office. "
             "Extract only fields in the requested schema, using their exact keys."
         )
-        data = json.dumps({"entity": subject, "fields": fields, "sources": sources}, ensure_ascii=False)
+        data = {"entity": subject, "fields": fields, "sources": sources}
+        report = await self.structured(prompt, data, Extraction)
+        return report.observations[:180]
+
+    async def structured(self, prompt, data, model):
+        data = json.dumps(data, ensure_ascii=False)
         if self.gemini:
             try:
                 payload = await self.json("gemini", "https://generativelanguage.googleapis.com/v1beta/interactions",
@@ -204,11 +209,11 @@ class Providers:
                         "model": os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite",
                         "store": False, "input": prompt + "\n" + data,
                         "response_format": {"type": "text", "mime_type": "application/json",
-                                            "schema": Extraction.model_json_schema()},
+                                            "schema": model.model_json_schema()},
                     })
                 result = "".join(part["text"] for step in payload["steps"] if step.get("type") == "model_output"
                                  for part in step.get("content", []) if part.get("type") == "text")
-                return Extraction.model_validate_json(result).observations[:180]
+                return model.model_validate_json(result)
             except (ProviderError, ValueError, TypeError, KeyError, AttributeError):
                 if not self.openrouter:
                     raise ProviderError("gemini extraction") from None
@@ -220,14 +225,14 @@ class Providers:
                     "model": os.getenv("DEEP_RESEARCH_OPENROUTER_MODEL") or os.getenv("AI_MODEL") or "openrouter/free",
                     "messages": [
                         {"role": "system", "content": prompt + " Return only JSON matching this schema: "
-                         + json.dumps(Extraction.model_json_schema())},
+                         + json.dumps(model.model_json_schema())},
                         {"role": "user", "content": data},
                     ],
                     "response_format": {"type": "json_object"},
                     "provider": {"require_parameters": True},
                 })
             result = payload["choices"][0]["message"]["content"]
-            return Extraction.model_validate_json(result).observations[:180]
+            return model.model_validate_json(result)
         except (ValueError, TypeError, KeyError, IndexError, AttributeError):
             raise ProviderError("openrouter extraction schema") from None
 
