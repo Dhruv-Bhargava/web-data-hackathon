@@ -110,6 +110,25 @@ def save_claim(session, entity_id, source_id, field, claim, status, checked_on=N
     session.execute(statement.on_conflict_do_nothing())
 
 
+def seed_checked_linkedin(session):
+    # Company sites link their own pages. The founder linked his profile in his public bio.
+    records = (
+        ("woodenstreet", "startup", "https://www.woodenstreet.com/about-us", "WoodenStreet company timeline",
+         "https://www.linkedin.com/company/wooden-street/"),
+        ("cardekho", "startup", "https://www.cardekho.com/info/about_us", "CarDekho company overview",
+         "https://www.linkedin.com/company/cardekhogroup/"),
+        ("scrapingdog", "startup", "https://www.scrapingdog.com/about/", "Scrapingdog company timeline",
+         "https://www.linkedin.com/company/scrapingdog/"),
+        ("darshan-khandelwal", "person", "https://medium.com/@darshankhandelwal12/about", "Darshan Khandelwal's public bio",
+         "https://www.linkedin.com/in/darshan-khandelwal-6b405b228/"),
+    )
+    for entity_id, kind, evidence, title, profile in records:
+        entity = session.get(Entity, entity_id)
+        if entity and entity.published and entity.kind == kind:
+            source_id = save_source(session, evidence, title)
+            save_claim(session, entity.id, source_id, "official_profile", profile, "source_checked", date(2026, 12, 1))
+
+
 def seed(session):
     for entity_id, kind, name, sector, summary, url, title, roles in SEEDS:
         start, end = EVENT_DATES.get(entity_id, (None, None))
@@ -248,6 +267,7 @@ def main():
             seed(session)
             import_directory(session)
             import_growth(session)
+            seed_checked_linkedin(session)
         if options.workbooks:
             import_workbooks(session, options.workbooks, options.report)
 

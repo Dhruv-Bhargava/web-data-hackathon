@@ -1,3 +1,4 @@
+import { DeepResearch, type ResearchState } from "./deep-research";
 import { CompanyAnalyticsSection } from "./company-analytics-section";
 import { CompanyNews } from "./news";
 import { ProfileSourceLink } from "./source-link";
@@ -123,6 +124,7 @@ export default async function EntityProfile({ params, searchParams }: {
   const visibleGroups = groups.filter(([, , fields]) => entity.evidence.some((item) =>
     (fields as readonly string[]).includes(item.field)));
   const sections = [
+    ["deep-research-heading", "Deep Research"],
     ["overview-heading", "Overview"], ...visibleGroups.map(([id, label]) => [id, label]),
     ...(entity.growth?.length ? [["growth-timeline", "Company evolution"]] : []),
     ...(entity.founders.length ? [["founders-heading", "Founding team"]] : []),
@@ -184,6 +186,10 @@ export default async function EntityProfile({ params, searchParams }: {
       {startup && <Suspense fallback={<p role="status">Loading company analytics…</p>}>
         <CompanyAnalyticsSection key={entity.id} id={entity.id} name={entity.name} />
       </Suspense>}
+      {!newsTab && <Suspense fallback={<p role="status">Loading research coverage…</p>}>
+        <DeepResearchSection id={entity.id} name={entity.name} csrf={account?.csrf}
+          relations={[...entity.founders, ...entity.related]} />
+      </Suspense>}
       <div className="profile-columns">
         <div className="profile-stack">
           {!!entity.growth?.length && <GrowthHistory events={entity.growth} />}
@@ -239,4 +245,12 @@ export default async function EntityProfile({ params, searchParams }: {
       </>}
     </main>
   );
+}
+
+async function DeepResearchSection({ id, name, csrf, relations }: {
+  id: string; name: string; csrf?: string; relations: Relationship[];
+}) {
+  const response = await directoryRequest(`/api/v1/entities/${encodeURIComponent(id)}/deep-research`, new URLSearchParams());
+  const initial: ResearchState | null = response?.ok ? await response.json() : null;
+  return <DeepResearch key={id} initial={initial} entityId={id} name={name} csrf={csrf} relations={relations} />;
 }

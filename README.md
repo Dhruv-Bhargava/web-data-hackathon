@@ -95,3 +95,11 @@ The research worker also processes company analytics jobs. Signed-in users can u
 To backfill live company reports, configure both provider keys, have a worker running, and run
 `python apps/api/backfill_company_analytics.py woodenstreet cardekho scrapingdog minimalist wijungle`.
 Pass published entity IDs for specific companies or use `--limit` to enqueue a bounded batch. The worker applies the existing provider cooldown and daily budget.
+
+## Deep entity research
+
+Deep Research can use the existing `OPENROUTER_API_KEY` and `SCRAPINGDOG_API_KEY` together. Direct Gemini is preferred when `GEMINI_API_KEY` is configured, with OpenRouter as the fallback. OpenRouter uses `DEEP_RESEARCH_OPENROUTER_MODEL`, then `AI_MODEL`, then `openrouter/free`. All model output goes through the same schema and source checks. Optionally set `SERPAPI_API_KEY` for SerpApi or `SERPER_API_KEY` for Serper. If your setup uses `GOOGLE_SERP_API_KEY`, select its provider with `GOOGLE_SERP_PROVIDER=serpapi` or `serper`. `SCRAPINGDOG_API_KEY` provides backup search, news, public page retrieval and LinkedIn profiles. Deep Research keeps provider keys on the server. Set `DEEP_RESEARCH_CRAWL4AI=true` after installing Crawl4AI in the worker environment to parse HTML offline. The default parser also runs offline on the public HTML returned by Scrapingdog.
+
+Start the research worker alongside the API. A published profile shows checked evidence before a live job runs. Signed-in users can request Deep Research. The worker records stages, evidence, field statuses, source counts, provider requests and elapsed time. It preserves cited company figures from the directory, caches completed reports for seven days, and bounds new jobs per rolling day and queries per entity with `DEEP_RESEARCH_DAILY_LIMIT` and `DEEP_RESEARCH_SEARCH_LIMIT`.
+
+Queue existing records with `python apps/api/backfill_entity_research.py --kind founder --limit 10` or replace `founder` with `startup`, `person`, `organisation`, or `event`. Repeat the command to queue the next batch, add `--all` to walk all eligible records in batches, or supply published entity IDs to target known profiles. The worker drains the queue under the same budget. On Render, configure secrets on the web service and deploy the same revision to the web and worker processes. Research uses the existing PostgreSQL snapshot table.
