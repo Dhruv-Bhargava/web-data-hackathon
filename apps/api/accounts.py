@@ -95,7 +95,7 @@ def status():
 
 
 def intended_destination(value):
-    allowed = {"/", "/projects", "/research", "/ecosystems/new", "/claim-company"}
+    allowed = {"/", "/dashboard", "/projects", "/research", "/ecosystems/new", "/claim-company"}
     return value if value in allowed else "/"
 
 

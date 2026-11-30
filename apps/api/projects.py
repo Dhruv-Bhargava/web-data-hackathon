@@ -3,7 +3,7 @@ from io import StringIO
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Request, Response
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from starlette.concurrency import run_in_threadpool
 
@@ -34,8 +34,11 @@ def projects(request: Request, id: str = ""):
     account = require_account(request)
     with Session() as db:
         if not id:
-            rows = db.scalars(select(Project).where(Project.owner_id == account.id).order_by(Project.name))
-            return [{"id": row.id, "name": row.name} for row in rows]
+            pending = select(func.count()).where(
+                Invitation.project_id == Project.id, Invitation.status.in_(("draft", "sent")),
+            ).scalar_subquery()
+            rows = db.execute(select(Project, pending).where(Project.owner_id == account.id).order_by(Project.name))
+            return [{"id": project.id, "name": project.name, "pending_invitations": count} for project, count in rows]
         project = owned_project(db, account.id, id)
         items = shortlist(db, id)
         invitations = db.execute(select(Invitation, Entity.name).join(Entity, Entity.id == Invitation.entity_id)

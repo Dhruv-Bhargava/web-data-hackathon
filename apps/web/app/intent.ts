@@ -1,4 +1,4 @@
-const destinations = ["/", "/projects", "/research", "/ecosystems/new", "/claim-company"];
+const destinations = ["/", "/dashboard", "/projects", "/research", "/ecosystems/new", "/claim-company"];
 
 export function accountDestination(value: unknown) {
   return typeof value === "string" && destinations.includes(value) ? value : "/";

@@ -50,7 +50,7 @@ export default async function Projects({ searchParams }: {
       {error && errors[error] && <p role="alert">{errors[error]}</p>}
       {id && !project && <p className="empty">Project not found.</p>}
       {!project ? <>
-        <form className="account-form" action="/account-api/projects" method="post">
+        <form id="new-project" className="account-form" action="/account-api/projects" method="post">
           {fields("create")}
           <label>Project name <input name="name" required minLength={2} maxLength={120} /></label>
           <button>Create project</button>
@@ -84,7 +84,7 @@ export default async function Projects({ searchParams }: {
             <button className="button-secondary">Download CSV</button>
           </form>
         </section>
-        <section className="account-form">
+        <section id="project-invitations" className="account-form">
           <h2>Invitations</h2>
           <p>Draft invitations here and record the status after you send them.</p>
           {people.length > 0 && <form className="project-fields" action="/account-api/projects" method="post">

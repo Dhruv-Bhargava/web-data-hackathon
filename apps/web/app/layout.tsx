@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { ArrowUpRight } from "lucide-react";
+import { AppShell } from "./app-shell";
 import { getAccount } from "./account";
 import { Button } from "./ui/button";
 import { ThemeToggle } from "./ui/theme-toggle";
@@ -22,10 +23,7 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const [cookieStore, account] = await Promise.all([cookies(), getAccount().catch(() => null)]);
   const theme = cookieStore.get("node0_theme")?.value === "light" ? "light" : "dark";
-  return (
-    <html lang="en" data-theme={theme} className={`${GeistSans.variable} ${GeistMono.variable}`}>
-      <body>
-        <a className="skip-link" href="#main-content">Skip to content</a>
+  const publicHeader = (
         <header className="site-header">
           <div className="shell header-inner">
             <Link className="wordmark" href="/">
@@ -43,10 +41,20 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             </nav>
           </div>
         </header>
-        {children}
+  );
+  const publicFooter = (
         <footer className="site-footer">
           <div className="shell footer-inner"><Link className="wordmark" href="/">NODE0</Link><span>Jaipur’s startup directory</span></div>
         </footer>
+  );
+  return (
+    <html lang="en" data-theme={theme} className={`${GeistSans.variable} ${GeistMono.variable}`}>
+      <body>
+        <a className="skip-link" href="#main-content">Skip to content</a>
+        {account && !account.onboarding_pending
+          ? <AppShell theme={theme} name={account.profile?.name || "Your account"} csrf={account.csrf}
+              publicHeader={publicHeader} publicFooter={publicFooter}>{children}</AppShell>
+          : <>{publicHeader}{children}{publicFooter}</>}
       </body>
     </html>
   );

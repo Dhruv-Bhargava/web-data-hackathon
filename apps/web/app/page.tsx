@@ -1,10 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowUpRight, Search } from "lucide-react";
 import { getAccount } from "./account";
 import { directoryRequest, type Entity } from "./directory";
 import { HomeMotion } from "./home-motion";
-import { goals, roles } from "./intent";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 
@@ -26,9 +26,10 @@ const workflows = [
 export default async function Home({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [account, { created }, response] = await Promise.all([
-    getAccount().catch(() => null), searchParams, directoryRequest("/api/v1/entities", new URLSearchParams({ kind: "startup", limit: "3" })),
-  ]);
+  const [account, { created }] = await Promise.all([getAccount().catch(() => null), searchParams]);
+  if (account) redirect(account.onboarding_pending ? "/onboarding" :
+    created === "ecosystem" ? "/dashboard?created=ecosystem" : "/dashboard");
+  const response = await directoryRequest("/api/v1/entities", new URLSearchParams({ kind: "startup", limit: "3" }));
   const preview: { items: Entity[]; total: number } | null = response?.ok ? await response.json() : null;
 
   return (
@@ -45,38 +46,10 @@ export default async function Home({ searchParams }: {
             </form>
             <div className="landing-actions">
               <Link className="action-link hero-action" href="/discover">Explore the directory <ArrowUpRight size={16} aria-hidden="true" /></Link>
-              {!account && <Link className="action-link landing-hero-secondary" href="/login?mode=register">Create an account</Link>}
+              <Link className="action-link landing-hero-secondary" href="/login?mode=register">Create an account</Link>
             </div>
           </div>
         </section>
-
-        {account && (
-          <section className="workspace" aria-labelledby="workspace-title">
-            <div className="section-heading">
-              <h2 id="workspace-title">Your workspace</h2>
-              <Link href="/projects">Open projects</Link>
-              <p>{roles.find(([key]) => key === account.role)?.[1]} · {account.portal === "founder" ? "Founder claims" : account.portal === "student" ? "Student account" : "General account"}</p>
-            </div>
-            <div className="account-actions">
-              {account.portal === "founder"
-                ? <Link className="action-link" href="/claim-company">Claim your company</Link>
-                : <Link className="action-link" href="/ecosystems/new">Create an ecosystem</Link>}
-              <form method="post" action="/account-api/sign-out">
-                <input type="hidden" name="csrf" value={account.csrf} />
-                <button type="submit" className="button-secondary">Sign out</button>
-              </form>
-            </div>
-            <ul className="selected-goals">
-              {goals.filter(([key]) => account.goals.includes(key)).map(([key, label]) => <li key={key}>{label}</li>)}
-            </ul>
-            {created === "ecosystem" && account.ecosystems.length > 0 && <p role="status" className="notice">Your ecosystem was created.</p>}
-            {account.ecosystems.length > 0 && (
-              <ul className="ecosystem-list" aria-label="Your ecosystems">
-                {account.ecosystems.map((item) => <li key={item.id}><h3><Link href={`/ecosystems/${item.id}`}>{item.name}</Link></h3><p>{item.description}</p></li>)}
-              </ul>
-            )}
-          </section>
-        )}
 
         <section className="landing-preview" aria-labelledby="preview-title">
           <div className="section-heading">
@@ -121,9 +94,9 @@ export default async function Home({ searchParams }: {
         <section className="landing-audience" aria-labelledby="audience-title">
           <div className="section-heading"><h2 id="audience-title">Find your place in Jaipur’s ecosystem</h2></div>
           <div className="browse-groups">
-            <details><summary>Founders <span aria-hidden="true">+</span></summary><div><p>Claim your company profile and find investors.</p><Link href={account ? "/claim-company" : "/onboarding?edit=1&role=founder&goal=list"}>Start a founder claim</Link></div></details>
+            <details><summary>Founders <span aria-hidden="true">+</span></summary><div><p>Claim your company profile and find investors.</p><Link href="/onboarding?edit=1&role=founder&goal=list">Start a founder claim</Link></div></details>
             <details><summary>Researchers and students <span aria-hidden="true">+</span></summary><div><p>Explore published evidence and discover college alumni.</p><Link href="/discover?kind=alumnus">Browse alumni</Link></div></details>
-            <details><summary>Event organizers <span aria-hidden="true">+</span></summary><div><p>Create an ecosystem page to bring your community together.</p><Link href={account ? "/ecosystems/new" : "/onboarding?edit=1&role=organizer&goal=organize"}>Set up an ecosystem</Link></div></details>
+            <details><summary>Event organizers <span aria-hidden="true">+</span></summary><div><p>Create an ecosystem page to bring your community together.</p><Link href="/onboarding?edit=1&role=organizer&goal=organize">Set up an ecosystem</Link></div></details>
           </div>
         </section>
       </HomeMotion>
