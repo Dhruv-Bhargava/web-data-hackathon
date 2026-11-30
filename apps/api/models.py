@@ -1,6 +1,7 @@
-from datetime import date
+from datetime import date, datetime
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy import DateTime, CheckConstraint, ForeignKey, Index, String, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -94,3 +95,18 @@ class FounderClaim(Base):
     company: Mapped[str] = mapped_column(String(120))
     evidence_url: Mapped[str] = mapped_column(String(1800))
     status: Mapped[str] = mapped_column(String(24))
+
+
+class ResearchJob(Base):
+    __tablename__ = "research_jobs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("accounts.id"), index=True)
+    question: Mapped[str] = mapped_column(String(400))
+    status: Mapped[str] = mapped_column(String(24), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int]
+    sources: Mapped[list] = mapped_column(JSONB)
+    findings: Mapped[list] = mapped_column(JSONB)
+    error: Mapped[str] = mapped_column(String(255))

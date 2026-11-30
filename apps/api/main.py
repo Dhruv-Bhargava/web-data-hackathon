@@ -7,6 +7,7 @@ from sqlalchemy import func, or_, select, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from accounts import setup_accounts
+from research import router as research_router
 from database import Session
 from models import Claim, Entity, Role, Source
 
@@ -54,6 +55,7 @@ class Profile(DirectoryEntry):
 
 app = FastAPI(title="NODE0 API", version="0.2.0")
 setup_accounts(app)
+app.include_router(research_router)
 
 
 @app.get("/health")

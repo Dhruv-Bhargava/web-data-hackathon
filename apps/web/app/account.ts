@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 const sessionCookie = "node0_session";
 const allowedActions: Record<string, string[]> = {
   GET: ["start", "callback"],
-  POST: ["sign-out", "ecosystems", "claims"],
+  POST: ["sign-out", "ecosystems", "claims", "research"],
 };
 
 type Account = {
@@ -89,4 +89,18 @@ export async function forwardAccountRequest(request: Request, action: string) {
   } catch {
     return new Response("Account service unavailable. Try again shortly.", { status: 503 });
   }
+}
+
+export async function accountData<T>(action: string, query?: URLSearchParams): Promise<T | null> {
+  const session = (await cookies()).get(sessionCookie);
+  if (!session) return null;
+  const url = apiUrl(action);
+  if (query) url.search = query.toString();
+  const response = await fetch(url, {
+    headers: { Cookie: `${sessionCookie}=${session.value}` }, cache: "no-store",
+    signal: AbortSignal.timeout(5000),
+  });
+  if (response.status === 401 || response.status === 404) return null;
+  if (!response.ok) throw new Error("Account service unavailable");
+  return response.json();
 }

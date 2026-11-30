@@ -182,3 +182,7 @@ textarea { resize: vertical; }
   .node-center span, .node-affiliation span { animation: graph-label .2s ease-out; }
   @keyframes graph-label { from { opacity: .65; transform: translateY(3px); } }
 }
+
+.research-items { display: grid; gap: .75rem; overflow-wrap: anywhere; }
+.research-items p { margin-block: .3rem; }
+@media (max-width: 370px) { .site-header nav { gap: .4rem; font-size: .85rem; } .header-inner .wordmark { font-size: 1.1rem; } }
