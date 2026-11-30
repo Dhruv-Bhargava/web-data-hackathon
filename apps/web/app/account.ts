@@ -4,7 +4,7 @@ import { cache } from "react";
 const sessionCookie = "node0_session";
 const allowedActions: Record<string, string[]> = {
   GET: ["start", "callback", "project-export"],
-  POST: ["sign-out", "ecosystems", "claims", "research", "projects", "password", "onboarding", "enrich-profile"],
+  POST: ["sign-out", "ecosystems", "claims", "research", "projects", "password", "onboarding", "enrich-profile", "bookmarks", "moderation"],
 };
 
 type Account = {
@@ -105,7 +105,7 @@ export async function accountData<T>(action: string, query?: URLSearchParams): P
     headers: { Cookie: `${sessionCookie}=${session.value}` }, cache: "no-store",
     signal: AbortSignal.timeout(5000),
   });
-  if (response.status === 401 || response.status === 404) return null;
+  if ([401, 403, 404].includes(response.status)) return null;
   if (!response.ok) throw new Error("Account service unavailable");
   return response.json();
 }

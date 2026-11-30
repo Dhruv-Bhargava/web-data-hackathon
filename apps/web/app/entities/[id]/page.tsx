@@ -97,6 +97,12 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
           </div>
         </div>
         <div className="profile-actions">
+          {account && <form action="/account-api/bookmarks" method="post">
+            <input type="hidden" name="csrf" value={account.csrf} />
+            <input type="hidden" name="operation" value="save" />
+            <input type="hidden" name="entity_id" value={entity.id} />
+            <Button type="submit" variant="secondary">Bookmark</Button>
+          </form>}
           <a className="action-link button-secondary" href="#evidence-heading">{entity.source_count ?? new Set(entity.evidence.map((item) => item.url)).size} checked sources</a>
           {startup && <Button asChild variant="secondary"><Link href={`/compare?${new URLSearchParams({ left: entity.id })}`}>Compare</Link></Button>}
           {startup && <Link href={account ? `/claim-company?${new URLSearchParams({ company: entity.name })}` : "/onboarding?edit=1&role=founder&goal=list"}>Claim company</Link>}

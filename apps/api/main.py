@@ -12,6 +12,7 @@ from accounts import setup_accounts
 from password_auth import router as password_router
 from research import router as research_router
 from projects import router as projects_router
+from workspace import router as workspace_router
 from profile_enrichment import CHANNEL, profile_state, router as enrichment_router, view_state
 from database import Session
 from models import Claim, EnrichmentSnapshot, Entity, Relationship, Role, Source
@@ -85,6 +86,7 @@ setup_accounts(app)
 app.include_router(password_router)
 app.include_router(research_router)
 app.include_router(projects_router)
+app.include_router(workspace_router)
 app.include_router(enrichment_router)
 
 FOUNDING_RELATIONSHIPS = ("founder_of", "cofounder_of", "cofounder_cto_of", "founded")
@@ -109,11 +111,12 @@ def ready() -> dict[str, str]:
 def list_entities(
     q: str = Query(default="", max_length=120),
     kind: DiscoveryKind | None = None,
-    timing: Literal["all", "active"] = "all",
+    timing: Literal["all", "active", "past"] = "all",
     location: str = Query(default="", max_length=100),
     sector: str = Query(default="", max_length=100),
     sources: Literal["any", "checked"] = "any",
     contact: bool = False,
+    stage: str = Query(default="", max_length=100),
     sort: Literal["name", "name_desc", "sources"] = "name",
     limit: int = Query(default=24, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
@@ -125,6 +128,8 @@ def list_entities(
         filters.append(checked.exists())
     if contact:
         filters.append(checked.where(Claim.field == "professional_contact").exists())
+    if kind == DiscoveryKind.investor and stage.strip():
+        filters.append(checked.where(Claim.field == "stage", func.lower(Claim.value).contains(stage.strip().lower(), autoescape=True)).exists())
     if kind in (DiscoveryKind.investor, DiscoveryKind.alumnus, DiscoveryKind.founder):
         filters.append(select(Role.entity_id).where(Role.entity_id == Entity.id, Role.role == kind).exists())
     elif kind:
@@ -132,6 +137,8 @@ def list_entities(
 
     if kind == DiscoveryKind.event and timing == "active":
         filters.append(Entity.event_ends_on >= datetime.now(ZoneInfo("Asia/Kolkata")).date())
+    elif kind == DiscoveryKind.event and timing == "past":
+        filters.append(Entity.event_ends_on < datetime.now(ZoneInfo("Asia/Kolkata")).date())
 
     if location.strip():
         filters.append(func.lower(Entity.location) == location.strip().lower())

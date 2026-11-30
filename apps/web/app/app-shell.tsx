@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowUpRight, Building2, CalendarDays, Compass, FolderOpen, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Search, Settings, Sparkles, X } from "lucide-react";
+import { ArrowUpRight, Bell, Bookmark, Building2, CalendarDays, ChartNoAxesColumn, Compass, FolderOpen, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Search, Settings, Sparkles, X } from "lucide-react";
 import { ThemeToggle } from "./ui/theme-toggle";
 
 const workspace = [
@@ -12,10 +12,13 @@ const workspace = [
   ["/discover", "Discover", Compass],
   ["/research", "AI Research", Sparkles],
   ["/projects", "Projects", FolderOpen],
+  ["/bookmarks", "Bookmarks", Bookmark],
+  ["/activity", "Activity", Bell],
 ] as const;
 const ecosystem = [
   ["/discover?kind=event", "Events", CalendarDays],
   ["/entities/jaipur-startup-ecosystem", "Jaipur ecosystem", Building2],
+  ["/analytics", "Analytics", ChartNoAxesColumn],
 ] as const;
 
 export function AppShell({ children, publicHeader, publicFooter, theme, name, csrf }: {

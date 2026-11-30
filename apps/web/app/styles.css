@@ -475,3 +475,14 @@ time, .directory-count { font-family: var(--font-geist-mono), monospace; font-va
   .research-workspace { grid-template-columns: minmax(0, 1fr); }
   .research-history { grid-row: 2; border: 0; border-top: 1px solid var(--line); padding-top: 1rem; }
 }
+
+.analytics-bars { display: grid; gap: .65rem; margin-top: 1rem; }
+.analytics-bars li { display: grid; grid-template-columns: minmax(5rem, 1fr) minmax(3rem, 2fr) auto; gap: .55rem; align-items: center; }
+.analytics-bars meter { width: 100%; accent-color: var(--accent); }
+.analytics-bars meter::-webkit-meter-optimum-value { background: var(--accent); }
+.workspace-list-row { display: flex; align-items: center; gap: .7rem; border-top: 1px solid var(--line); }
+.workspace-list-row > a { flex: 1; min-width: 0; border-top: 0; }
+.moderation-list { display: grid; gap: .8rem; margin-top: .85rem; overflow-wrap: anywhere; }
+.moderation-list li { padding-top: .65rem; border-top: 1px solid var(--line); }
+.moderation-list form { margin-top: .6rem; flex-wrap: wrap; }
+.csv-preview { white-space: pre; overflow: auto; max-width: 100%; max-height: 22rem; padding: .8rem; border: 1px solid var(--line); border-radius: var(--radius); }

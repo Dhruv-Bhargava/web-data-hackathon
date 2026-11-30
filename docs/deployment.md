@@ -47,3 +47,9 @@ Set `SCRAPINGDOG_API_KEY` on the API and research worker. Discovery and profile 
 The worker calls specialised endpoints when the query or selected focus gives them a purpose. It uses one search page and samples only a few results per channel. LinkedIn headlines are self-reported. Hiring, Maps and Trends results are signals with limited scope. AI Mode contributes original links and discards generated answer text. Only editorially checked claims are published to profiles.
 
 Use the [Scrapingdog documentation](https://www.scrapingdog.com/documentation/) to check endpoint parameters and credit costs. A specialised endpoint failure leaves available Google Search and directory evidence intact.
+
+## Moderation access
+
+Set `NODE0_ADMIN_ACCOUNT_IDS` to the immutable account IDs of trusted moderators. Provision this value through the deployment environment. Match accounts through their identity provider and subject using operator access to PostgreSQL. Password signup email alone does not establish control of an address. The default is an empty allowlist.
+
+Moderators can review founder ownership submissions and check source claims at `/admin`. Decisions are recorded in `review_log`. An approved founder submission records the review outcome. Public profile editing remains an editorial operation.

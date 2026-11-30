@@ -1,16 +1,19 @@
+import { ProjectSelection } from "./selection";
 import Link from "next/link";
 import { accountData, getAccount } from "../account";
 import { directoryRequest, type Entity } from "../directory";
 
-type Project = { id: string; name: string };
+type Project = { id: string; name: string; objective: string; archived: boolean };
 type Details = Project & {
+  notes: string;
   items: Pick<Entity, "id" | "name" | "kind">[];
   invitations: { id: string; recipient: string; subject: string; message: string; status: string }[];
 };
-const exportFields = ["name", "kind", "location", "sector", "summary", "sources"];
+const exportFields = ["name", "kind", "location", "sector", "summary", "sources", "verification", "project_notes"];
 const states = ["draft", "sent", "accepted", "declined"];
 const errors: Record<string, string> = {
   name: "Enter a project name of 2 to 120 characters.",
+  details: "Check the project name, objective and notes lengths.",
   entity: "Choose an available directory profile or a shortlisted person.",
   draft: "Enter an invitation subject and message.",
   status: "Choose a valid invitation status.",
@@ -55,16 +58,32 @@ export default async function Projects({ searchParams }: {
           <label>Project name <input name="name" required minLength={2} maxLength={120} /></label>
           <button>Create project</button>
         </form>
-        {!!projects?.length && <ul className="research-items">{projects.map((item) => (
-          <li key={item.id}><Link href={`/projects?id=${item.id}`}>{item.name}</Link></li>
-        ))}</ul>}
+        {([false, true] as const).map((archived) => {
+          const matching = projects?.filter((item) => item.archived === archived) ?? [];
+          return !!matching.length && <section className="account-form" key={String(archived)}>
+            <h2>{archived ? "Archived projects" : "Active projects"}</h2>
+            <ul className="research-items">{matching.map((item) => <li key={item.id}>
+              <Link href={`/projects?id=${item.id}`}>{item.name}</Link>{item.objective && <p>{item.objective}</p>}
+            </li>)}</ul>
+          </section>;
+        })}
       </> : <>
         <Link href="/projects">All projects</Link>
+        <details className="account-form">
+          <summary>Project details</summary>
+          <form className="project-fields" method="post" action="/account-api/projects">
+            {fields("update")}
+            <label>Project name <input name="name" defaultValue={project.name} minLength={2} maxLength={120} required /></label>
+            <label>Objective <textarea name="objective" defaultValue={project.objective} maxLength={500} rows={2} /></label>
+            <label>Private notes <textarea name="notes" defaultValue={project.notes} maxLength={2000} rows={3} /></label>
+            <label className="choice"><input type="checkbox" name="archived" value="yes" defaultChecked={project.archived} /> Archive project</label>
+            <button>Save project details</button>
+          </form>
+        </details>
         <section className="account-form">
           <h2>Shortlist</h2>
-          {project.items.length ? <ul className="research-items">{project.items.map((item) => (
-            <li key={item.id}><Link href={`/entities/${item.id}`}>{item.name}</Link> · {item.kind}</li>
-          ))}</ul> : <p>Add a published profile to start the shortlist.</p>}
+          {project.items.length ? <ProjectSelection id={project.id} csrf={account.csrf} items={project.items} columns={exportFields} />
+            : <p>Add a published profile to start the shortlist.</p>}
           {remaining.length > 0 && <form className="project-fields" action="/account-api/projects" method="post">
             {fields("shortlist")}
             <label>Directory profile <select required name="entity_id">
@@ -73,16 +92,6 @@ export default async function Projects({ searchParams }: {
             </select></label>
             <button>Add to shortlist</button>
           </form>}
-          <form className="project-fields" action="/account-api/project-export">
-            <input name="id" type="hidden" value={project.id} />
-            <fieldset>
-              <legend>CSV columns</legend>
-              {exportFields.map((field) => <label key={field} className="choice">
-                <input type="checkbox" name="column" value={field} defaultChecked />{field}
-              </label>)}
-            </fieldset>
-            <button className="button-secondary">Download CSV</button>
-          </form>
         </section>
         <section id="project-invitations" className="account-form">
           <h2>Invitations</h2>

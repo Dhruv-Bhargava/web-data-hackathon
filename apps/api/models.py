@@ -122,6 +122,9 @@ class Project(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     owner_id: Mapped[str] = mapped_column(ForeignKey("accounts.id"), index=True)
     name: Mapped[str] = mapped_column(String(120))
+    objective: Mapped[str] = mapped_column(Text, server_default="")
+    notes: Mapped[str] = mapped_column(Text, server_default="")
+    archived: Mapped[bool] = mapped_column(server_default="false")
 
 
 class ShortlistEntry(Base):
@@ -158,3 +161,19 @@ class PasswordAttempt(Base):
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     count: Mapped[int]
+
+class Bookmark(Base):
+    __tablename__ = "bookmarks"
+
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True)
+    entity_id: Mapped[str] = mapped_column(ForeignKey("entities.id", ondelete="CASCADE"), primary_key=True)
+
+
+class ReviewLog(Base):
+    __tablename__ = "review_log"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    reviewer_id: Mapped[str] = mapped_column(String(36))
+    target: Mapped[str] = mapped_column(String(128))
+    decision: Mapped[str] = mapped_column(String(24))
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
