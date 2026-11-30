@@ -12,7 +12,7 @@ from accounts import setup_accounts
 from research import router as research_router
 from projects import router as projects_router
 from database import Session
-from models import Claim, Entity, Relationship, Role, Source
+from models import Claim, EnrichmentSnapshot, Entity, Relationship, Role, Source
 
 
 class DiscoveryKind(StrEnum):
@@ -59,10 +59,19 @@ class RelatedProfile(BaseModel):
     relationship: str
 
 
+class VerifiedSocialProfile(BaseModel):
+    channel: str
+    url: str
+    title: str
+    excerpt: str
+    fetched_at: datetime
+
+
 class Profile(DirectoryEntry):
     roles: list[str]
     evidence: list[Evidence]
     founders: list[RelatedProfile]
+    social_profiles: list[VerifiedSocialProfile]
 
 
 app = FastAPI(title="NODE0 API", version="0.2.0")
@@ -149,6 +158,7 @@ def entity_profile(entity_id: str) -> Profile:
             roles=list(roles),
             evidence=[Evidence.model_validate(row._mapping) for row in evidence],
             founders=founders,
+            social_profiles=official_social_profiles(session, entity_id),
         )
 
 
@@ -161,3 +171,14 @@ def db_founders(session, entity_id):
         .order_by(Entity.name)
     )
     return [RelatedProfile(id=id, name=name, relationship=kind) for id, name, kind in rows]
+
+
+def official_social_profiles(session, entity_id):
+    rows = session.scalars(select(EnrichmentSnapshot)
+                           .where(EnrichmentSnapshot.entity_id == entity_id)
+                           .order_by(EnrichmentSnapshot.channel))
+    return [
+        VerifiedSocialProfile(channel=row.channel, url=result["url"], title=result["title"],
+                              excerpt=result["excerpt"], fetched_at=row.fetched_at)
+        for row in rows for result in row.results if result.get("verification") == "official_link"
+    ]

@@ -67,3 +67,7 @@ Google and GitHub sign-in are enabled when their respective CLIENT_ID and CLIENT
 ## Live research worker
 
 Start a worker alongside the API with `./.venv/Scripts/python.exe apps/api/research_worker.py` after applying migrations. Jobs are durable in PostgreSQL, use a bounded lease and retry count, and stay private to the requesting account. The initial release uses PostgreSQL for queue coordination. A worker makes one metered Scrapingdog search per attempt and may retrieve one page from the curated public sources. The default OpenRouter model is openrouter/free when AI_MODEL is blank. It receives the public source excerpts and the submitted question. Search results are candidates for review.
+
+## Startup enrichment
+
+Run `./.venv/Scripts/python.exe apps/api/enrich_startups.py scrapingdog saas-dekho funedulearn` to capture public Google, LinkedIn, Instagram and X evidence for the named startups. Known official handles use the LinkedIn company or X profile API. Instagram and other unconfirmed handles use platform-scoped Google searches. Results are persisted by startup and channel, including empty search snapshots. Use --refresh to explicitly collect a new snapshot. Only verified official profiles are displayed publicly. Other results remain candidates in the database. Directory visits read PostgreSQL and make no scraping calls.

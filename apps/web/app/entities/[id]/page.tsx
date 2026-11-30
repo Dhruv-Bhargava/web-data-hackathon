@@ -5,6 +5,7 @@ import { directoryRequest, type Entity } from "../../directory";
 type Profile = Entity & {
   roles: string[];
   founders: { id: string; name: string; relationship: string }[];
+  social_profiles: { channel: string; url: string; title: string; excerpt: string; fetched_at: string }[];
   evidence: { field: string; value: string; url: string; title: string; checked_on: string | null }[];
 };
 
@@ -38,6 +39,14 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
           <li key={person.id}><Link href={`/entities/${person.id}`}>{person.name}</Link>
             <p>{person.relationship === "cofounder_cto_of" ? "CTO and co-founder" : "Founder"}</p>
           </li>
+        ))}</ul>
+      </section>}
+      {entity.social_profiles.length > 0 && <section aria-labelledby="social-heading">
+        <h2 id="social-heading">Official social profiles</h2>
+        <ul className="evidence-list">{entity.social_profiles.map((profile) => (
+          <li key={profile.url}><a href={profile.url} rel="noreferrer">{profile.channel === "linkedin" ? "LinkedIn" : profile.channel === "x" ? "X" : "Instagram"}</a>
+          {profile.excerpt && <p>{profile.excerpt}</p>}
+          <p>Retrieved <time dateTime={profile.fetched_at}>{profile.fetched_at.slice(0, 10)}</time></p></li>
         ))}</ul>
       </section>}
       <section aria-labelledby="evidence-heading">

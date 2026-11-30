@@ -139,3 +139,12 @@ class Invitation(Base):
     subject: Mapped[str] = mapped_column(String(160))
     message: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(24))
+
+
+class EnrichmentSnapshot(Base):
+    __tablename__ = "enrichment_snapshots"
+
+    entity_id: Mapped[str] = mapped_column(ForeignKey("entities.id", ondelete="CASCADE"), primary_key=True)
+    channel: Mapped[str] = mapped_column(String(20), primary_key=True)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    results: Mapped[list] = mapped_column(JSONB)

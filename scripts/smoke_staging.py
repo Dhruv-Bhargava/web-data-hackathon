@@ -21,6 +21,8 @@ get("/discover?kind=alumnus&q=Manipal", "Sameer Kumar Mishra")
 get("/discover?kind=event&timing=all", "Journey from Engineering to Business")
 get("/compare?left=saas-dekho&right=funedulearn", "SaaS Dekho")
 get("/entities/rvcf", "info@rvcf.org")
+get("/entities/scrapingdog", "Manthan Koolwal")
+get("/entities/scrapingdog", "Darshan Khandelwal")
 get("/projects", "Sign in to keep private shortlists")
 get("/research", "Sign in to run a research job")
 
