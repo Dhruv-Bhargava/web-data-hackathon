@@ -40,8 +40,12 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
   return (
     <main id="main-content" className="profile-page">
       <Link href="/discover">Back to discovery</Link>
+      <header className="profile-heading">
+      <p className="eyebrow">{entity.kind}</p>
       <h1>{entity.name}</h1>
       <p>{entity.location} &middot; {entity.sector}{entity.roles.length > 0 && ` · ${entity.roles.join(", ")}`}</p>
+      <a className="action-link button-secondary" href="#evidence-heading">Jump to source evidence ↓</a>
+      </header>
       <section className="account-form" aria-labelledby="overview-heading">
         <h2 id="overview-heading">{overview}</h2>
         <p>{entity.summary}</p>
