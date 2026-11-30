@@ -30,6 +30,9 @@ SEEDS = (
     ("scrapingdog", "startup", "Scrapingdog", "Data infrastructure",
      "A Jaipur-based company providing web data extraction APIs.",
      "https://www.linkedin.com/company/scrapingdog/", "Scrapingdog company profile", ()),
+    ("hackingly", "startup", "Hackingly", "EdTech",
+     "A Jaipur-based platform for hackathons, skills development and career opportunities.",
+     "https://www.hackingly.in/about-us", "About Hackingly", ()),
     ("manthan-koolwal", "person", "Manthan Koolwal", "Data infrastructure",
      "Founder of Scrapingdog.",
      SCRAPINGDOG_ABOUT, "Scrapingdog founder biographies", ("founder",)),
@@ -121,7 +124,7 @@ def seed(session):
         source_id = save_source(session, url, title)
         for field, detail in facts.items():
             save_claim(session, entity_id, source_id, field, detail, "source_checked", date(2026, 11, 30))
-    for member in ("aic-muj", "techno-hub-jaipur", "startup-oasis", "rvcf", "scrapingdog",
+    for member in ("aic-muj", "techno-hub-jaipur", "startup-oasis", "rvcf", "scrapingdog", "hackingly",
                    "saas-dekho", "funedulearn", "muj-business-conference-2026"):
         session.execute(insert(Relationship).values(
             origin_id="jaipur-startup-ecosystem", target_id=member, kind="directory_listing",
