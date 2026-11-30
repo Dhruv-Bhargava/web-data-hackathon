@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { ArrowUpRight } from "lucide-react";
+import { getAccount } from "./account";
 import { Button } from "./ui/button";
 import { ThemeToggle } from "./ui/theme-toggle";
 import "./ui/tokens.css";
@@ -19,7 +20,8 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const theme = (await cookies()).get("node0_theme")?.value === "light" ? "light" : "dark";
+  const [cookieStore, account] = await Promise.all([cookies(), getAccount()]);
+  const theme = cookieStore.get("node0_theme")?.value === "light" ? "light" : "dark";
   return (
     <html lang="en" data-theme={theme} className={`${GeistSans.variable} ${GeistMono.variable}`}>
       <body>
@@ -33,7 +35,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <nav aria-label="Main navigation">
               <Link href="/discover">Discover</Link>
               <Link href="/research">Research</Link>
-              <Button asChild size="compact"><Link href="/onboarding">Get started <ArrowUpRight size={15} aria-hidden="true" /></Link></Button>
+              {account ? <Link href="/projects">Projects</Link> : <>
+                <Link href="/login">Sign in</Link>
+                <Button asChild size="compact"><Link href="/onboarding">Get started <ArrowUpRight size={15} aria-hidden="true" /></Link></Button>
+              </>}
               <ThemeToggle initialTheme={theme} />
             </nav>
           </div>
