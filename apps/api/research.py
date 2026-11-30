@@ -9,6 +9,7 @@ from starlette.concurrency import run_in_threadpool
 from accounts import authorized_form, redirect, require_account
 from database import Session
 from discovery_assistant import MODES
+from identity import DEVELOPMENT
 from models import ResearchJob
 
 router = APIRouter(prefix="/account-api")
@@ -21,12 +22,13 @@ DAILY_LIMIT = max(1, int(os.getenv("RESEARCH_DAILY_LIMIT", "8")))
 def queue_job(owner_id, question):
     now = datetime.now(timezone.utc)
     with Session.begin() as db:
-        db.execute(select(func.pg_advisory_xact_lock(203614)))
-        daily = ResearchJob.created_at >= now - timedelta(days=1)
-        total = db.scalar(select(func.count()).select_from(ResearchJob).where(daily))
-        mine = db.scalar(select(func.count()).select_from(ResearchJob).where(daily, ResearchJob.owner_id == owner_id))
-        if total >= DAILY_LIMIT or mine >= min(3, DAILY_LIMIT):
-            return None
+        if not DEVELOPMENT:
+            db.execute(select(func.pg_advisory_xact_lock(203614)))
+            daily = ResearchJob.created_at >= now - timedelta(days=1)
+            total = db.scalar(select(func.count()).select_from(ResearchJob).where(daily))
+            mine = db.scalar(select(func.count()).select_from(ResearchJob).where(daily, ResearchJob.owner_id == owner_id))
+            if total >= DAILY_LIMIT or mine >= min(3, DAILY_LIMIT):
+                return None
         job = ResearchJob(id=str(uuid4()), owner_id=owner_id, question=question, status="queued",
                           created_at=now, attempts=0, sources=[], findings=[], error="")
         db.add(job)
