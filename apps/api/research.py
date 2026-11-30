@@ -16,13 +16,13 @@ router = APIRouter(prefix="/account-api")
 SCRAPINGDOG_KEY = os.getenv("SCRAPINGDOG_API_KEY", "")
 AI_KEY = os.getenv("OPENROUTER_API_KEY") or os.getenv("AI_API_KEY", "")
 AI_MODEL = os.getenv("AI_MODEL") or "openrouter/free"
-DAILY_LIMIT = max(1, int(os.getenv("RESEARCH_DAILY_LIMIT", "8")))
+DAILY_LIMIT = max(0, int(os.getenv("RESEARCH_DAILY_LIMIT", "8")))
 
 
 def queue_job(owner_id, question):
     now = datetime.now(timezone.utc)
     with Session.begin() as db:
-        if not DEVELOPMENT:
+        if not DEVELOPMENT and DAILY_LIMIT > 0:
             db.execute(select(func.pg_advisory_xact_lock(203614)))
             daily = ResearchJob.created_at >= now - timedelta(days=1)
             total = db.scalar(select(func.count()).select_from(ResearchJob).where(daily))
