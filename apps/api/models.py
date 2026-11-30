@@ -61,3 +61,36 @@ class Claim(Base):
     value: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(24))
     checked_on: Mapped[date | None]
+
+
+class Account(Base):
+    __tablename__ = "accounts"
+    __table_args__ = (UniqueConstraint("issuer", "subject"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    issuer: Mapped[str] = mapped_column(String(255))
+    subject: Mapped[str] = mapped_column(String(255))
+    role: Mapped[str] = mapped_column(String(24))
+    portal: Mapped[str] = mapped_column(String(24))
+    goals: Mapped[str] = mapped_column(Text)
+
+
+class Ecosystem(Base):
+    __tablename__ = "ecosystems"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    owner_id: Mapped[str] = mapped_column(ForeignKey("accounts.id"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    description: Mapped[str] = mapped_column(Text)
+
+
+class FounderClaim(Base):
+    __tablename__ = "founder_claims"
+    __table_args__ = (UniqueConstraint("account_id", "company_key"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id"), index=True)
+    company_key: Mapped[str] = mapped_column(String(255))
+    company: Mapped[str] = mapped_column(String(120))
+    evidence_url: Mapped[str] = mapped_column(String(1800))
+    status: Mapped[str] = mapped_column(String(24))

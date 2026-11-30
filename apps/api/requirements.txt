@@ -5,3 +5,7 @@ alembic==1.20.1
 psycopg[binary]==3.3.9
 openpyxl==3.1.5
 python-dotenv==1.2.4
+authlib==1.9.10
+itsdangerous==2.2.0
+python-multipart==0.0.34
+httpx>=0.28,<1
