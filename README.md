@@ -33,3 +33,9 @@ Open [the directory](http://localhost:3000/discover) or [the interactive API doc
 The API reads the ignored root .env and uses the Compose database when DATABASE_URL is blank in development. Set APP_ENV and DATABASE_URL through the host's secret store in deployment. The web server defaults to the local API above. To use another API URL, set API_BASE_URL in apps/web/.env.local or in the web process environment. The root .env.example lists planned provider credentials.
 
 To stage the legacy workbooks for review, run the import command with `--workbooks <directory>`. The resulting local review report tracks source rows and publication blockers. The public directory serves only published records, including the source-checked seed set.
+
+### Windows launcher
+
+After installing the Python and web dependencies, run `./start-node0.ps1` from PowerShell. It starts the local Compose database, applies migrations, loads the discovery seeds, and starts the API and Next.js on available loopback ports. It opens Discovery and the API docs after they are ready. Use `./start-node0.ps1 -NoBrowser` for terminal-only startup.
+
+The launcher reuses healthy processes it started in this checkout. Logs and process IDs are under .startup-logs. For a separately configured database, use the manual startup steps above.
