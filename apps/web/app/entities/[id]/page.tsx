@@ -1,0 +1,41 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { directoryRequest, type Entity } from "../../directory";
+
+type Profile = Entity & {
+  roles: string[];
+  evidence: { field: string; value: string; url: string; title: string; checked_on: string | null }[];
+};
+
+export default async function EntityProfile({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const response = await directoryRequest(`/api/v1/entities/${encodeURIComponent(id)}`);
+  if (response?.status === 404) notFound();
+  if (!response?.ok) {
+    return <main><Link href="/discover">Back to discovery</Link><p role="status">This profile is temporarily unavailable.</p></main>;
+  }
+
+  const entity: Profile = await response.json();
+  return (
+    <main>
+      <Link href="/discover">Back to discovery</Link>
+      <h1>{entity.name}</h1>
+      <p>{entity.location} &middot; {entity.sector}{entity.roles.length > 0 && ` · ${entity.roles.join(", ")}`}</p>
+      <p>{entity.summary}</p>
+      <section aria-labelledby="evidence-heading">
+        <h2 id="evidence-heading">Source evidence</h2>
+        {entity.evidence.length ? (
+          <ul>
+            {entity.evidence.map((item) => (
+              <li key={`${item.field}:${item.url}`}>
+                <p>{item.value}</p>
+                <a href={item.url}>{item.title}</a>
+                {item.checked_on && <p>Source checked <time dateTime={item.checked_on}>{item.checked_on}</time></p>}
+              </li>
+            ))}
+          </ul>
+        ) : <p>No verified source evidence is available.</p>}
+      </section>
+    </main>
+  );
+}

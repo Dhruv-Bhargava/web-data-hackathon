@@ -1,37 +1,13 @@
+import Link from "next/link";
+import { directoryRequest, type Entity } from "../directory";
+
 const categories = [
-  ["", "All categories"],
-  ["person", "People"],
-  ["startup", "Startups"],
-  ["investor", "Investors"],
-  ["organisation", "Organisations"],
-  ["event", "Events"],
+  ["", "All categories"], ["person", "People"], ["startup", "Startups"],
+  ["investor", "Investors"], ["organisation", "Organisations"], ["event", "Events"],
+  ["alumnus", "Alumni"],
 ] as const;
 
-type Entity = {
-  id: string;
-  name: string;
-  kind: "person" | "startup" | "organisation" | "event";
-  location: string;
-  summary: string;
-  roles: string[];
-};
-
-type EntityList = { items: Entity[]; total: number };
-
-async function getEntities(query: URLSearchParams): Promise<EntityList | null> {
-  try {
-    const baseUrl = process.env.API_BASE_URL ?? "http://127.0.0.1:8000";
-    const url = new URL("/api/v1/entities", baseUrl);
-    url.search = query.toString();
-    const response = await fetch(url, {
-      cache: "no-store",
-      signal: AbortSignal.timeout(5000),
-    });
-    return response.ok ? await response.json() : null;
-  } catch {
-    return null;
-  }
-}
+type EntityList = { items: Entity[]; total: number; offset: number; limit: number };
 
 export default async function Discover({
   searchParams,
@@ -39,26 +15,49 @@ export default async function Discover({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  const q = typeof params.q === "string" ? Array.from(params.q.trim()).slice(0, 120).join("") : "";
+  function read(key: string, max: number) {
+    const value = params[key];
+    return typeof value === "string" ? Array.from(value.trim()).slice(0, max).join("") : "";
+  }
+
+  const q = read("q", 120);
+  const location = read("location", 100);
+  const sector = read("sector", 100);
   const kind = categories.find(([value]) => value === params.kind)?.[0] ?? "";
-  const query = new URLSearchParams({ q });
+  const requestedPage = Number(read("page", 8));
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+  const limit = 6;
+  const query = new URLSearchParams({ q, location, sector, limit: String(limit), offset: String((page - 1) * limit) });
   if (kind) query.set("kind", kind);
-  const results = await getEntities(query);
+  const response = await directoryRequest("/api/v1/entities", query);
+  const results: EntityList | null = response?.ok ? await response.json() : null;
+
+  function pageHref(target: number) {
+    return `/discover?${new URLSearchParams({ q, kind, location, sector, page: String(target) })}`;
+  }
 
   return (
     <main>
       <h1>Discover Jaipur</h1>
-      <p className="intro">Search the startup ecosystem. This preview uses fictional records.</p>
+      <p className="intro">Explore startups, founders, investors and organisations. Open a profile to see its sources.</p>
       <form action="/discover">
         <label>
           Search
-          <input type="search" name="q" defaultValue={q} maxLength={120} placeholder="Try AI or mentoring" />
+          <input type="search" name="q" defaultValue={q} maxLength={120} placeholder="Try incubation or software" />
         </label>
         <label>
           Category
           <select name="kind" defaultValue={kind}>
             {categories.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
+        </label>
+        <label>
+          Location
+          <input name="location" defaultValue={location} maxLength={100} placeholder="Jaipur" />
+        </label>
+        <label>
+          Sector
+          <input name="sector" defaultValue={sector} maxLength={100} placeholder="SaaS" />
         </label>
         <button type="submit">Search</button>
       </form>
@@ -68,17 +67,23 @@ export default async function Discover({
         <section aria-label="Search results">
           <p>{results.total === 1 ? "1 result" : `${results.total} results`}</p>
           {results.items.length === 0 ? (
-            <p>Try another keyword or category.</p>
+            <p>{results.total ? "There are no results on this page." : "Try another keyword or category."}</p>
           ) : (
             <ul>
               {results.items.map((entity) => (
                 <li key={entity.id}>
-                  <small>{entity.roles.includes("investor") ? "Investor" : entity.kind} · {entity.location}</small>
-                  <h2>{entity.name}</h2>
+                  <small>{entity.kind} &middot; {entity.location} &middot; {entity.sector}</small>
+                  <h2><Link href={`/entities/${entity.id}`}>{entity.name}</Link></h2>
                   <p>{entity.summary}</p>
                 </li>
               ))}
             </ul>
+          )}
+          {(page > 1 || results.offset + results.limit < results.total) && (
+            <nav aria-label="Results pages" className="pagination">
+              {page > 1 && <Link href={pageHref(page - 1)}>Previous page</Link>}
+              {results.offset + results.limit < results.total && <Link href={pageHref(page + 1)}>Next page</Link>}
+            </nav>
           )}
         </section>
       )}
