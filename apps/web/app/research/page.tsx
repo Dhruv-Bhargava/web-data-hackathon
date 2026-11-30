@@ -3,7 +3,7 @@ import { accountData, getAccount } from "../account";
 import { ResearchRefresh } from "./refresh";
 
 type JobSummary = { id: string; question: string; status: string };
-type Source = { id: number; title: string; url: string; excerpt: string; origin: string; retrieved_at: string };
+type Source = { id: number; title: string; url: string; excerpt: string; origin: string; retrieved_at: string; entity_id?: string; matched_terms?: string[] };
 type Job = JobSummary & { sources: Source[]; findings: { text: string; sources: number[] }[]; error: string };
 
 const errors = {
@@ -23,18 +23,27 @@ export default async function Research({ searchParams }: {
       <Link className="action-link" href="/onboarding?edit=1&goal=research">Get started</Link>
     </main>
   );
-  const [history, job] = await Promise.all([
+  const [history, job, projects] = await Promise.all([
     accountData<JobSummary[]>("research"),
     id ? accountData<Job>("research", new URLSearchParams({ id })) : null,
+    id ? accountData<{id: string; name: string}[]>("projects") : null,
   ]);
   return (
     <main id="main-content" className="account-page">
-      <h1>Research Jaipur</h1>
+      <h1>AI Discovery Assistant</h1>
       <p>Research Jaipur companies and organisations using published directory evidence and live sources where enabled.</p>
       {error && errors[error] && <p role="alert">{errors[error]}</p>}
       <form className="account-form" action="/account-api/research" method="post">
         <input type="hidden" name="csrf" value={account.csrf} />
-        <label>Research question <textarea name="question" minLength={5} maxLength={400} required rows={3} /></label>
+                <label>Discovery focus <select name="mode">
+          <option value="auto">Choose based on my question</option>
+          <option value="startups">Startups</option>
+          <option value="investors">Potential investors</option>
+          <option value="partners">Business partners</option>
+          <option value="founders">Founders</option>
+        </select></label>
+        <label>What are you looking for? <textarea name="question" minLength={5} maxLength={370} required rows={3}
+          placeholder="Find early-stage investors in Jaipur for a B2B SaaS company." /></label>
         <button type="submit">Start research</button>
       </form>
       {id && !job && <p className="empty">Research job not found.</p>}
@@ -53,7 +62,19 @@ export default async function Research({ searchParams }: {
           <ol className="research-items">
             {job.sources.map((source) => <li key={source.id} id={`source-${source.id}`}>
               <a href={source.url} rel="noreferrer">{source.title}</a>
-              <p>{source.excerpt}</p>
+                            <p>{source.excerpt}</p>
+              {source.entity_id && <p><Link href={`/entities/${source.entity_id}`}>Open directory profile</Link></p>}
+              {source.entity_id && !!projects?.length && <form className="project-fields" action="/account-api/projects" method="post">
+                <input type="hidden" name="csrf" value={account.csrf} />
+                <input type="hidden" name="operation" value="shortlist" />
+                <input type="hidden" name="entity_id" value={source.entity_id} />
+                <label>Project <select name="project_id" required>
+                  <option value="">Choose a project</option>
+                  {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+                </select></label>
+                <button className="button-secondary">Add to shortlist</button>
+              </form>}
+              {!!source.matched_terms?.length && <p>Matched terms: {source.matched_terms.join(", ")}</p>}
               <small>{source.origin === "directory" ? "Directory evidence" : source.origin === "page" ? "Retrieved page" : "Search result"} · {source.retrieved_at.slice(0, 10)}</small>
             </li>)}
           </ol>

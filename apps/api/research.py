@@ -8,6 +8,7 @@ from starlette.concurrency import run_in_threadpool
 
 from accounts import authorized_form, redirect, require_account
 from database import Session
+from discovery_assistant import MODES
 from models import ResearchJob
 
 router = APIRouter(prefix="/account-api")
@@ -37,6 +38,13 @@ async def submit_research(request: Request):
     account, form = await authorized_form(request)
     question = str(form.get("question", "")).strip()
     if not 5 <= len(question) <= 400:
+        return redirect("/research?error=question")
+    mode = str(form.get("mode", "auto"))
+    if mode not in {"auto", *MODES}:
+        return redirect("/research?error=question")
+    if mode in MODES:
+        question = f"{MODES[mode]}: {question}"
+    if len(question) > 400:
         return redirect("/research?error=question")
     job_id = await run_in_threadpool(queue_job, account.id, question)
     if job_id is None:

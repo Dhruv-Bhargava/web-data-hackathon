@@ -71,3 +71,9 @@ Start a worker alongside the API with `./.venv/Scripts/python.exe apps/api/resea
 ## Startup enrichment
 
 Run `./.venv/Scripts/python.exe apps/api/enrich_startups.py scrapingdog saas-dekho funedulearn` to capture public Google, LinkedIn, Instagram and X evidence for the named startups. Known official handles use the LinkedIn company or X profile API. Instagram and other unconfirmed handles use platform-scoped Google searches. Results are persisted by startup and channel, including empty search snapshots. Use --refresh to explicitly collect a new snapshot. Only verified official profiles are displayed publicly. Other results remain candidates in the database. Directory visits read PostgreSQL and make no scraping calls.
+
+## Profile pages and AI discovery
+
+Company pages cover the product, customers, founders, milestones and published sources when evidence exists. Founder pages cover professional background, expertise and linked companies. The Jaipur ecosystem page links to companies, investors, support organisations and events. Account-created ecosystems have their own private pages. Editorial facts are seeded with primary-source citations and ordinary profile requests read the existing database.
+
+The AI Discovery Assistant at /research supports startup, investor, partner and founder discovery. It ranks published candidates by evidence and search terms, uses live search when directory coverage is thin and credentials are configured, and asks OpenRouter for a cited relevance assessment. It can return source excerpts when synthesis is unavailable. Signed-in users can save directory candidates to their private project shortlist and prepare invitations from the project.
