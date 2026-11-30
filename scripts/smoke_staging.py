@@ -17,7 +17,7 @@ def get(path, expected, absent=None):
 
 get("/healthz", '"ready"')
 get("/", "Find your place in")
-get("/discover?q=Hackingly", "Hackingly")
+get("/discover?q=Hackingly", 'href="/entities/hackingly"', absent="No directory matches")
 get("/discover?kind=alumnus&q=Manipal", "Sameer Kumar Mishra")
 get("/discover?kind=event&timing=all", "Journey from Engineering to Business")
 get("/compare?left=saas-dekho&right=funedulearn", "SaaS Dekho")
