@@ -56,10 +56,15 @@ export default async function Home({ searchParams }: {
           </div>
           <div className="hero-scene" aria-hidden="true">
             <div className="orbital-system">
-              <span className="orbit orbit-one" />
-              <span className="orbit orbit-two" />
-              <span className="orbit orbit-three" />
-              <span className="orbital-core">N0</span>
+              <div className="orbital-rings">
+                <span className="orbit orbit-one" />
+                <span className="orbit orbit-two" />
+                <span className="orbit orbit-three" />
+              </div>
+              <span className="orbital-core">
+                <Image src="/brand/node0-symbol.webp" alt="" width={212} height={320}
+                  className="orbital-symbol" unoptimized />
+              </span>
             </div>
           </div>
         </section>
