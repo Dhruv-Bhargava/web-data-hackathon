@@ -1,3 +1,4 @@
+import { ProfileEnrichment, type Enrichment } from "./profile-enrichment";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, Building2, MapPin, UserRound } from "lucide-react";
@@ -8,6 +9,7 @@ import { Button } from "../../ui/button";
 type Relationship = { id: string; name: string; relationship: string };
 type Evidence = { field: string; value: string; status: string; url: string; title: string; checked_on: string | null };
 type Profile = Entity & {
+  enrichment?: Enrichment | null;
   roles: string[];
   related: Relationship[];
   founders: Relationship[];
@@ -150,6 +152,7 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
               <small>Retrieved <time dateTime={item.fetched_at}>{item.fetched_at.slice(0, 10)}</time></small>
             </li>)}</ul>}
           </section>}
+          {entity.enrichment && <ProfileEnrichment key={entity.id} initial={entity.enrichment} entityId={entity.id} csrf={account?.csrf} />}
           <section className="profile-panel" aria-labelledby="evidence-heading">
             <h2 id="evidence-heading">Source evidence</h2>
             {entity.evidence.length ? <ol className="profile-evidence">{entity.evidence.map((item, index) =>
