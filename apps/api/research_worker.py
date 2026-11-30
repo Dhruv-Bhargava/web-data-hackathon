@@ -319,6 +319,8 @@ def run_job(client, job):
 
 
 def main():
+    from company_analytics import run_next_company_analytics
+
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     with httpx.Client(timeout=httpx.Timeout(22, connect=7)) as client:
@@ -326,7 +328,7 @@ def main():
             job = claim_job()
             if job:
                 run_job(client, job)
-            else:
+            elif not run_next_company_analytics():
                 time.sleep(2)
 
 

@@ -12,10 +12,13 @@ from urllib.parse import urlsplit
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, ValidationError
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
+from sqlalchemy.dialects.postgresql import insert
 from starlette.concurrency import run_in_threadpool
 
 from accounts import authorized_form
+from company_history import combine, editorial_report
+from profile_enrichment import linkedin_id, scrapingdog_profile
 from database import Session
 from models import Claim, EnrichmentSnapshot, Entity, Source
 from research_worker import PageText
@@ -23,6 +26,8 @@ from research_worker import PageText
 router = APIRouter()
 CHANNEL = "company_analytics"
 ATTEMPT = "company_analysis_run"
+JOB = "company_research_job"
+JOB_LEASE = timedelta(minutes=8)
 TTL = timedelta(hours=24)
 RETRY_DELAY = timedelta(minutes=5)
 TRUSTED_NEWS_HOSTS = {
@@ -34,10 +39,11 @@ KINDS = Literal[
     "acquisition", "partnership", "expansion", "launch", "competitor", "news",
     "strength", "weakness", "opportunity", "threat",
     "round_chart", "cumulative_chart", "distribution_chart", "trend_chart",
-    "radar_chart", "comparison_chart",
+    "radar_chart", "comparison_chart", "overview", "founded", "website", "business_model",
+    "leadership", "products", "customers", "mrr", "arr", "stores", "nondisclosure",
 ]
-MONEY = {"round", "funding", "revenue", "valuation"}
-NUMERIC = MONEY | {"employees", "growth", "markets"}
+MONEY = {"round", "funding", "revenue", "valuation", "mrr", "arr"}
+NUMERIC = MONEY | {"employees", "growth", "markets", "stores"}
 
 
 class Extraction(BaseModel):
@@ -79,8 +85,27 @@ def provider_keys():
 @router.get("/api/v1/entities/{entity_id}/analytics")
 def read_analytics(entity_id: str):
     with Session() as db:
-        company_record(db, entity_id)
-        return {"configured": all(provider_keys()), "report": snapshot(db, entity_id)}
+        return analytics_state(db, company_record(db, entity_id))
+
+
+def analytics_state(db, entity):
+    job = db.get(EnrichmentSnapshot, (entity.id, JOB))
+    status = job.results[0] if job and job.results else {}
+    return {"configured": all(provider_keys()), "report": presented_report(db, entity),
+            "job_status": status.get("status"), "job_error": status.get("error")}
+
+
+@router.get("/account-api/company-analytics-status")
+def analytics_status(id: str):
+    return read_analytics(id)
+
+
+def presented_report(db, entity):
+    history = db.execute(select(Claim.value, Source.url, Source.title, Claim.checked_on).join(Source)
+                         .where(Claim.entity_id == entity.id, Claim.status == "source_checked",
+                                Claim.field == "growth_history").order_by(Claim.id))
+    sources, records = editorial_report(entity.name, history)
+    return combine(snapshot(db, entity.id), sources, records)
 
 
 def source_url(value):
@@ -123,10 +148,10 @@ def search(key, endpoint, query, news):
     return results
 
 
-def article_excerpt(key, source):
+def article_excerpt(key, source, official_hosts=()):
     """Fill out snippets on a small set of known publisher domains."""
     url = urlsplit(source["url"])
-    if url.scheme != "https" or url.netloc not in TRUSTED_NEWS_HOSTS:
+    if url.scheme != "https" or url.netloc not in TRUSTED_NEWS_HOSTS and url.netloc not in official_hosts:
         return
     try:
         with httpx.stream("GET", "https://api.scrapingdog.com/scrape", params={
@@ -141,7 +166,7 @@ def article_excerpt(key, source):
         parser = PageText()
         parser.feed(content.decode("utf-8", errors="replace"))
         paragraphs = [part for part in parser.parts if len(part) > 100 and re.search(
-            r"funding|invest|revenue|valuation|acqui|partner|expansion|launch", part, re.I,
+            r"funding|invest|revenue|valuation|acqui|partner|expansion|launch|founded|employees|leadership|products|customers|stores|business model", part, re.I,
         )]
         source["excerpt"] = clean(" ".join([source["excerpt"], *paragraphs]), 3600)
     except (httpx.HTTPError, ValueError):
@@ -163,7 +188,11 @@ Use round for discrete announced rounds and funding for explicitly reported life
 Deduplicate syndicated rounds; omit round amounts if sources conflict. Use the round stage as
 label if known. Use employees for exact headcount, growth for year-over-year revenue growth
 only, and markets for the exact number of countries served. Express each meaningful historical
-observation with its own date. Include no contact details. A news record summarizes a relevant
+observation with its own date. Capture overview, founding year, website, business model, leadership, products and customers as
+separate records. For these facts quote the actual supporting passage. Use stores for explicitly
+reported store counts. Keep MRR, ARR and actual recognized revenue as separate series.
+For nondisclosure emit a record only when a source explicitly says a named metric was undisclosed.
+Use the metric key as its label. Include no contact details. A news record summarizes a relevant
 funding headline. Include evidence-backed qualitative SWOT and one cautious explanation per
 supported chart kind where possible. Qualitative explanations must not introduce financial
 figures or assert missing information. Return only the structured report."""
@@ -220,6 +249,9 @@ METRIC_CONTEXT = {
     "funding": (r"\btotal funding\b|\bcumulative funding\b|\braised\s+(?:a\s+)?total(?:\s+of)?",
                 r"\bin total funding\b|\bin funding to date\b|\bin cumulative funding\b"),
     "revenue": (r"\brevenue\b|\bturnover\b", r"\bin revenue\b|\bin turnover\b"),
+    "mrr": (r"\bmrr\b|\bmonthly recurring revenue\b", r"\bmrr\b|\bmonthly recurring revenue\b"),
+    "arr": (r"\barr\b|\bannual recurring revenue\b", r"\barr\b|\bannual recurring revenue\b"),
+    "stores": (r"\boperates?\b|\bopened\b|\bhas\b", r"\bstores\b|\boutlets\b"),
     "valuation": (r"\bvaluation\b|\bvalued\b", r"\bvaluation\b"),
     "employees": (r"\bemploys?\b|\bemployed\b|\bheadcount\b|\bworkforce\b", r"\bemployees\b|\bstaff\b"),
     "growth": (r"\brevenue (?:growth|grew|rose|increased|declined|fell|dropped)\b", r"\brevenue growth\b"),
@@ -284,10 +316,10 @@ def parse_amount(kind, amount, quote):
         if match["prefix"] or match["magnitude"] or (match["suffix"] or "").lower() not in {"%", "percent"}:
             return None, None
         unit = "%"
-    if kind in {"employees", "markets"}:
+    if kind in {"employees", "markets", "stores"}:
         if match["prefix"] or match["suffix"] or match["magnitude"] or value != value.to_integral_value():
             return None, None
-        unit = "people" if kind == "employees" else "countries"
+        unit = {"employees": "people", "markets": "countries", "stores": "stores"}[kind]
     if abs(value) > 10**15 or (kind != "growth" and value < 0):
         return None, None
     return float(value), unit
@@ -305,7 +337,8 @@ def validate_records(records, subject, sources):
         label = clean(item.label, 140)
         if len(quote) < 20 or quote not in f"{source['title']} {source['excerpt']}" or not name or not label:
             continue
-        if item.kind == "competitor" and name.casefold() != subject.casefold() and phrase(name, quote):
+        if (item.kind == "competitor" and name.casefold() != subject.casefold()
+                and phrase(name, quote) and phrase(subject, f"{source['title']} {quote}")):
             peers.setdefault(name.casefold(), name)
         verified.append((item, source, quote, name, label))
 
@@ -319,6 +352,11 @@ def validate_records(records, subject, sources):
             continue
         if item.kind == "news" and source["type"] != "news":
             continue
+        if item.kind == "nondisclosure" and (
+            label.casefold() not in NUMERIC or not re.search(r"undisclosed|not disclosed|did not disclose", quote, re.I)
+            or not re.search(r"amount|funding|invest|revenue|valuation|employees|workforce|growth|countries|stores", quote, re.I)
+        ):
+            continue
         period = parse_period(clean(item.period, 40), quote)
         amount = clean(item.amount, 60)
         value, unit = parse_amount(item.kind, amount, quote) if item.kind in NUMERIC else (None, None)
@@ -326,7 +364,7 @@ def validate_records(records, subject, sources):
             continue
         # Dates and amounts are server validated. Free-form Gemini copy is presented as analysis.
         if item.kind == "round":
-            stage = re.search(r"\b(pre[- ]seed|seed|series [a-z]\d?|angel|venture debt|debt|grant)\b", label, re.I)
+            stage = re.search(r"\b(pre[- ]seed|seed|series [a-z]\d?|pre[- ]ipo|angel|venture debt|debt|grant)\b", label, re.I)
             label = stage[0].replace(" ", "-").title().replace("Series-", "Series ") if stage and phrase(stage[0], quote) else "Funding round"
         if item.kind not in NUMERIC:
             # Titles are also displayed directly. Qualitative text cannot substitute for numeric evidence.
@@ -337,6 +375,8 @@ def validate_records(records, subject, sources):
         detail = clean(item.detail, 450)
         if item.kind in NUMERIC:
             detail = ""
+        elif item.kind in {"overview", "founded", "website", "business_model", "leadership", "products", "customers"}:
+            detail = quote
         elif re.search(r"[\d$€£₹%]", detail):
             detail = ""
         if item.kind in NUMERIC - {"round"}:
@@ -391,11 +431,15 @@ def reserve(entity_id):
         context = {"name": entity.name, "location": entity.location, "sector": entity.sector, "summary": entity.summary}
         directory = db.execute(select(Source.url, Source.title, Claim.value, Claim.checked_on).join(Claim)
                                .where(Claim.entity_id == entity_id, Claim.status == "source_checked",
-                                      Claim.field != "professional_contact").limit(16))
+                                      Claim.field.not_in(("professional_contact", "growth_history"))).order_by(Claim.id).limit(40))
         sources = [{"url": url, "title": clean(title, 260), "excerpt": clean(value, 1100),
                     "publisher": "", "published": "", "type": "directory",
                     "checked_on": checked.isoformat() if checked else None}
                    for url, title, value, checked in directory if source_url(url)]
+        websites = db.scalars(select(Claim.value).where(
+            Claim.entity_id == entity_id, Claim.status == "source_checked", Claim.field == "website",
+        )).all()
+        context["official_websites"] = [url for value in websites if (url := source_url(value))]
         return None, (context, sources)
 
 
@@ -406,23 +450,70 @@ def refresh(entity_id, keys):
     context, directory = work
     subject = context["name"]
     company_query = f'"{subject.replace(chr(34), "")}"'
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        requests = [
-            pool.submit(search, keys[0], "google_news", company_query + " (funding OR raised OR investment)", True),
-            pool.submit(search, keys[0], "google/", company_query + " (funding OR revenue OR valuation OR employees OR acquisition OR partnership OR expansion OR launch)", False),
-            pool.submit(search, keys[0], "google/", company_query + " competitors " + context["sector"] + " funding revenue employees", False),
-        ]
-        # Funding news is required for a refresh. Either web search can fail independently.
-        results = requests[0].result()
-        articles = [source for source in results if urlsplit(source["url"]).netloc in TRUSTED_NEWS_HOSTS][:2]
-        article_jobs = [pool.submit(article_excerpt, keys[0], item) for item in articles]
-        for future in requests[1:]:
+    plan = {
+        "funding_news": ("google_news", "(funding OR raised OR investment)", True),
+        "developments": ("google_news", "(acquisition OR partnership OR expansion OR launch)", True),
+        "funding": ("google/", "(funding round OR valuation OR investors OR raised)", False),
+        "company": ("google/", "(official website OR founded OR business model)", False),
+        "leadership": ("google/", "(founders OR cofounders OR leadership OR CEO)", False),
+        "products": ("google/", "(products OR services OR customers)", False),
+        "metrics": ("google/", "(revenue OR employees OR store count OR recurring revenue)", False),
+        "linkedin": ("google/", "site:linkedin.com/company", False),
+        "competitors": ("google/", "competitors alternatives " + context["sector"], False),
+    }
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        requests = {field: pool.submit(search, keys[0], endpoint, company_query + " " + terms, news)
+                    for field, (endpoint, terms, news) in plan.items()}
+        coverage = {}
+        results = []
+        linkedin_sources = []
+        for field, future in requests.items():
             try:
-                results.extend(future.result())
+                batch = future.result()
             except HTTPException:
+                coverage[field] = "failed"
                 continue
-        for article in article_jobs:
-            article.result()
+            coverage[field] = "searched"
+            if field == "linkedin":
+                linkedin_sources = batch
+            else:
+                results.extend(item for item in batch if not plan[field][2]
+                               or phrase(subject, item["title"] + " " + item["excerpt"]))
+        if all(status == "failed" for status in coverage.values()):
+            raise HTTPException(502, "Scrapingdog searches failed. Any saved evidence is still available.")
+        official = context["official_websites"]
+        hosts = {urlsplit(url).netloc for url in official if urlsplit(url).scheme == "https"}
+        for url in official[:2]:
+            results.append(dict(url=url, title=subject + " official website", excerpt="", publisher=subject,
+                                published="", type="website"))
+        pages = list({item["url"]: item for item in results if urlsplit(item["url"]).netloc in TRUSTED_NEWS_HOSTS | hosts}.values())
+        jobs = [pool.submit(article_excerpt, keys[0], page, hosts) for page in pages[:3]]
+        for job in jobs:
+            job.result()
+    target = re.sub(r"[^a-z0-9]", "", subject.casefold())
+    candidates = {slug for item in linkedin_sources
+                  if target and target in re.sub(r"[^a-z0-9]", "", item["title"].casefold())
+                  and (slug := linkedin_id(item["url"], "company"))}
+    if len(candidates) == 1:
+        slug = next(iter(candidates))
+        try:
+            profile = scrapingdog_profile(True, slug)
+        except HTTPException:
+            coverage["linkedin"] = "failed"
+        else:
+            name = str(profile.get("company_name") or profile.get("name") or "")
+            website = source_url(profile.get("website") or "")
+            location = clean(profile.get("headquarters") or profile.get("location"), 240)
+            industry = clean(profile.get("industry"), 240)
+            corroborated = (website and urlsplit(website).netloc in hosts) or (
+                phrase(context["location"].split(",")[0], location)
+                and phrase(context["sector"], industry)
+            )
+            if target == re.sub(r"[^a-z0-9]", "", name.casefold()) and corroborated:
+                results.append(dict(url=f"https://www.linkedin.com/company/{slug}/", title=name + " LinkedIn profile",
+                                    excerpt=clean(" ".join(str(profile.get(field, "")) for field in (
+                                        "description", "tagline", "founded", "employee_count", "industry")), 1200),
+                                    publisher=name, published="", type="linkedin"))
     retrieved_at = datetime.now(timezone.utc).isoformat()
     sources = []
     seen = set()
@@ -434,7 +525,7 @@ def refresh(entity_id, keys):
         sources.append(dict(item, id=len(sources) + 1, retrieved_at=retrieved_at))
     extracted = extract(keys[1], context, sources) if sources else []
     records = validate_records(extracted, subject, sources)
-    peers = [item["company"] for item in records if item["kind"] == "competitor"][:3]
+    peers = list(dict.fromkeys(item["company"] for item in records if item["kind"] == "competitor"))[:5]
     if peers:
         # Look up each confirmed peer by name, then validate its metrics against that evidence.
         source_count = len(sources)
@@ -463,7 +554,8 @@ def refresh(entity_id, keys):
                             and row.kind != "competitor"]
             records = validate_records(extracted + supplemental, subject, sources)
     finished = datetime.now(timezone.utc)
-    report = {"updated_at": finished.isoformat(), "sources": sources, "records": records}
+    report = {"updated_at": finished.isoformat(), "sources": sources, "records": records, "coverage": coverage,
+              "warning": "Some provider searches failed. Showing available evidence." if "failed" in coverage.values() else None}
     with Session.begin() as db:
         row = db.get(EnrichmentSnapshot, (entity_id, CHANNEL))
         if not row:
@@ -472,6 +564,60 @@ def refresh(entity_id, keys):
         row.fetched_at = finished
         row.results = [report]
     return report
+
+
+def enqueue(entity_id):
+    now = datetime.now(timezone.utc)
+    with Session.begin() as db:
+        entity = company_record(db, entity_id)
+        live = snapshot(db, entity_id)
+        if not live or datetime.fromisoformat(live["updated_at"]) <= now - TTL:
+            statement = insert(EnrichmentSnapshot).values(
+                entity_id=entity_id, channel=JOB, fetched_at=now, results=[{"status": "queued"}],
+            )
+            db.execute(statement.on_conflict_do_update(
+                index_elements=[EnrichmentSnapshot.entity_id, EnrichmentSnapshot.channel],
+                set_={"results": statement.excluded.results, "fetched_at": statement.excluded.fetched_at},
+                where=EnrichmentSnapshot.results[0]["status"].astext.not_in(("queued", "running"))
+                & (EnrichmentSnapshot.fetched_at <= now - RETRY_DELAY),
+            ))
+        return analytics_state(db, entity)
+
+
+def run_next_company_analytics():
+    keys = provider_keys()
+    if not all(keys):
+        return False
+    now = datetime.now(timezone.utc)
+    with Session.begin() as db:
+        status = EnrichmentSnapshot.results[0]["status"].astext
+        job = db.scalar(select(EnrichmentSnapshot).where(
+            EnrichmentSnapshot.channel == JOB, EnrichmentSnapshot.fetched_at <= now,
+            or_(status == "queued", (status == "running") & (EnrichmentSnapshot.fetched_at < now - JOB_LEASE)),
+        ).order_by(EnrichmentSnapshot.fetched_at).limit(1).with_for_update(skip_locked=True))
+        if not job:
+            return False
+        entity_id = job.entity_id
+        job.fetched_at = now
+        job.results = [{"status": "running"}]
+    retry = None
+    try:
+        refresh(entity_id, keys)
+        outcome = {"status": "completed"}
+    except HTTPException as error:
+        if error.status_code == 429:
+            retry = datetime.now(timezone.utc) + RETRY_DELAY
+            outcome = {"status": "queued"}
+        else:
+            outcome = {"status": "failed", "error": str(error.detail)}
+    except Exception:
+        outcome = {"status": "failed", "error": "Company research could not be processed."}
+    with Session.begin() as db:
+        job = db.get(EnrichmentSnapshot, (entity_id, JOB), with_for_update=True)
+        if job and job.fetched_at == now:
+            job.results = [outcome]
+            job.fetched_at = retry or datetime.now(timezone.utc)
+    return True
 
 
 @router.post("/account-api/refresh-company-analytics")
@@ -483,4 +629,4 @@ async def refresh_analytics(request: Request):
     keys = provider_keys()
     if not all(keys):
         raise HTTPException(503, "Company analytics providers are not configured.")
-    return await run_in_threadpool(refresh, entity_id, keys)
+    return await run_in_threadpool(enqueue, entity_id)

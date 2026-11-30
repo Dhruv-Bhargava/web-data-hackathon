@@ -11,7 +11,7 @@ from sqlalchemy import func, literal_column, or_, select, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from accounts import setup_accounts
-from company_analytics import ATTEMPT as ANALYTICS_ATTEMPT, CHANNEL as ANALYTICS_CHANNEL, router as analytics_router
+from company_analytics import ATTEMPT as ANALYTICS_ATTEMPT, CHANNEL as ANALYTICS_CHANNEL, JOB as ANALYTICS_JOB, router as analytics_router
 from password_auth import router as password_router
 from research import router as research_router
 from projects import router as projects_router
@@ -255,7 +255,7 @@ def db_founders(session, entity_id):
 def official_social_profiles(session, entity_id):
     rows = session.scalars(select(EnrichmentSnapshot)
                            .where(EnrichmentSnapshot.entity_id == entity_id,
-                                  EnrichmentSnapshot.channel.not_in((CHANNEL, ANALYTICS_CHANNEL, ANALYTICS_ATTEMPT)))
+                                  EnrichmentSnapshot.channel.not_in((CHANNEL, ANALYTICS_CHANNEL, ANALYTICS_ATTEMPT, ANALYTICS_JOB)))
                            .order_by(EnrichmentSnapshot.channel))
     return [
         VerifiedSocialProfile(channel=row.channel, url=result["url"], title=result["title"],
