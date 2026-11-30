@@ -154,7 +154,7 @@ textarea { resize: vertical; }
   background: radial-gradient(ellipse at center, #432936 0%, transparent 64%),
     radial-gradient(circle, #85617645 1px, transparent 1.5px) 0 0 / 23px 23px; }
 .graph-edges { position: absolute; inset: 0; width: 100%; height: 100%; }
-.graph-edges path { stroke: #c68088; opacity: .75; stroke-width: 1.5; fill: none; vector-effect: non-scaling-stroke; }
+.graph-edges path { stroke: #c68088; opacity: .75; stroke-width: .3; fill: none; }
 .graph-node { position: absolute; translate: -50% -50%; display: grid; justify-items: center; gap: .12rem;
   width: max-content; max-width: 29%; min-width: 12%; padding: .35rem .46rem; text-align: center; border: 1px solid #936775;
   border-radius: .65rem; color: var(--ink); background: #332431; box-shadow: 0 .25rem .75rem #17101875; }
@@ -167,9 +167,9 @@ textarea { resize: vertical; }
 .node-role { border-color: #ce9a7e; background: #443027; }
 @media (prefers-reduced-motion: no-preference) {
   .graph-node { animation: graph-arrive .42s cubic-bezier(.14,.78,.25,1.2) both; }
-  .graph-edges path { stroke-dasharray: 1; animation: graph-connect .45s ease-out; }
+  .graph-edges path { animation: graph-connect .45s ease-out; }
   @keyframes graph-arrive { from { opacity: 0; transform: scale(.68) translateY(10px); } }
-  @keyframes graph-connect { from { stroke-dashoffset: 1; opacity: 0; } }
+  @keyframes graph-connect { from { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
 }
 @media (max-width: 760px) {
   .setup-layout { grid-template-columns: minmax(0, 1fr); }
