@@ -2,7 +2,7 @@ import Form from "next/form";
 import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Building2, CalendarDays, GraduationCap, Landmark, TrendingUp, UsersRound } from "lucide-react";
 import { getAccount } from "./account";
 import { directoryRequest, type Entity } from "./directory";
 import { HomeMotion } from "./home-motion";
@@ -11,12 +11,12 @@ import { indexable, JsonLd, siteUrl } from "./seo";
 export const metadata = { alternates: { canonical: "/" }, robots: indexable };
 
 const destinations = [
-  ["startup", "Startups", "Explore companies building in Jaipur.", "ST"],
-  ["person", "People", "Find founders, mentors and potential judges.", "PE"],
-  ["investor", "Investors", "Find investment organisations.", "IN"],
-  ["event", "Events", "See what's happening across the city.", "EV"],
-  ["alumnus", "Alumni", "Discover alumni in the ecosystem.", "AL"],
-  ["organisation", "Organisations", "Explore institutions and ecosystem partners.", "OR"],
+  ["startup", "Startups", "Explore companies building in Jaipur.", Building2],
+  ["person", "People", "Find founders, mentors and potential judges.", UsersRound],
+  ["investor", "Investors", "Find investment organisations.", TrendingUp],
+  ["event", "Events", "See what's happening across the city.", CalendarDays],
+  ["alumnus", "Alumni", "Discover alumni in the ecosystem.", GraduationCap],
+  ["organisation", "Organisations", "Explore institutions and ecosystem partners.", Landmark],
 ] as const;
 
 const workflows = [
@@ -87,10 +87,10 @@ export default async function Home({ searchParams }: {
             <Link href="/discover">View directory <span aria-hidden="true">↗</span></Link>
           </div>
           <ul className="category-grid">
-            {destinations.map(([kind, title, description, mark]) => (
+            {destinations.map(([kind, title, description, Icon]) => (
               <li key={kind}>
                 <Link className="category-card" href={`/discover?kind=${kind}`}>
-                  <span className="category-icon" aria-hidden="true">{mark}</span>
+                  <span className="category-icon"><Icon size={20} aria-hidden="true" /></span>
                   <span className="category-arrow" aria-hidden="true">↗</span>
                   <h3>{title}</h3>
                   <p>{description}</p>
@@ -100,7 +100,11 @@ export default async function Home({ searchParams }: {
           </ul>
         </section>
         <section className="landing-workflow" aria-labelledby="workflow-title">
-          <div className="section-heading"><h2 id="workflow-title">From a question to a shortlist</h2></div>
+          <div className="landing-workflow-banner">
+            <div className="section-heading"><h2 id="workflow-title">From a question to a shortlist</h2></div>
+            <Image className="landing-workflow-art" src="/brand/jaipur-research.webp" alt=""
+              width={880} height={587} loading="lazy" unoptimized />
+          </div>
           <ol className="landing-workflow-list">
             {workflows.map(([title, description, href]) => <li key={title}>
               <h3><Link href={href}>{title} <ArrowUpRight size={16} aria-hidden="true" /></Link></h3>
