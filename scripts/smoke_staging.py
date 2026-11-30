@@ -25,6 +25,7 @@ get("/entities/rvcf", "info@rvcf.org")
 get("/entities/scrapingdog", "Manthan Koolwal")
 get("/entities/scrapingdog", "Darshan Khandelwal")
 get("/entities/scrapingdog", "Company evolution")
+get("/entities/scrapingdog", "Company analytics")
 get("/discover?kind=startup&search_mode=concept&q=web+scraping", 'href="/entities/scrapingdog"', absent="No directory matches")
 get("/entities/darshan-khandelwal", "Search data extraction")
 get("/entities/jaipur-startup-ecosystem", "Explore the ecosystem")
@@ -42,5 +43,17 @@ except HTTPError as error:
         raise
 else:
     raise RuntimeError("Guest project mutation unexpectedly succeeded")
+
+try:
+    urlopen(Request(
+        origin + "/account-api/refresh-company-analytics",
+        data=b"entity_id=scrapingdog",
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    ), timeout=10)
+except HTTPError as error:
+    if error.code != 401:
+        raise
+else:
+    raise RuntimeError("Guest analytics refresh unexpectedly succeeded")
 
 print("Staging release smoke passed")

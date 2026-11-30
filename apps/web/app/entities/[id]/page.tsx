@@ -1,3 +1,4 @@
+import { CompanyAnalyticsSection } from "./company-analytics-section";
 import { ProfileSourceLink } from "./source-link";
 import { ProfileEnrichment, type Enrichment } from "./profile-enrichment";
 import { GrowthHistory, type GrowthEvent } from "./growth";
@@ -91,6 +92,7 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
     (fields as readonly string[]).includes(item.field)));
   const sections = [
     ["overview-heading", "Overview"], ...visibleGroups.map(([id, label]) => [id, label]),
+    ...(startup ? [["analytics-heading", "Company analytics"]] : []),
     ...(entity.growth?.length ? [["growth-timeline", "Company evolution"]] : []),
     ...(startup || entity.founders.length ? [["founders-heading", "Founding team"]] : []),
     ...(entity.related.length ? [["related-heading", relatedHeading]] : []),
@@ -134,6 +136,9 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
       <nav className="profile-sections" aria-label="Profile sections">
         {sections.map(([id, label]) => <Button key={id} asChild variant="secondary" size="compact"><a href={`#${id}`}>{label}</a></Button>)}
       </nav>
+      {startup && <Suspense fallback={<p role="status">Loading company analytics…</p>}>
+        <CompanyAnalyticsSection key={entity.id} id={entity.id} name={entity.name} />
+      </Suspense>}
       <div className="profile-columns">
         <div className="profile-stack">
           {!!entity.growth?.length && <GrowthHistory events={entity.growth} />}
