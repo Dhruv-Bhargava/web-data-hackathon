@@ -1,0 +1,19 @@
+name: node0
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: node0
+      POSTGRES_PASSWORD: node0-local
+      POSTGRES_DB: node0
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - discovery_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U node0 -d node0"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+volumes:
+  discovery_db:
