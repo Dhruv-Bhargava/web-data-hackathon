@@ -1,41 +1,38 @@
-# NODE0 brand kit
+# NODE0 brand and component system
 
-NODE0 is Jaipur's startup directory. Use specific language about the city, the people in it, and what visitors can do. Describe where evidence comes from and distinguish pending account actions from confirmed outcomes.
-
-## Identity
-
-Use the NODE0 wordmark in uppercase with the linked N mark. The diagonal and two endpoints represent a connection between people or organisations. The mark is a coral tile with a warm white glyph. Use the mark alone for the favicon and other small square surfaces. Keep at least one-quarter of the mark width clear around standalone uses. Preserve the mark's proportions and avoid recolouring the glyph independently.
-
-- [Download the vector mark](../apps/web/public/brand/node0-mark.svg)
-- [Download the Jaipur hero artwork](../apps/web/public/brand/jaipur-hero.webp)
+NODE0 is a source-backed startup directory and research workspace for Jaipur. Keep the existing uppercase name and connected N. The mark pairs the terracotta brand colour with a near-black glyph. Keep one-quarter of the mark width clear around standalone uses. [Vector mark](../apps/web/public/brand/node0-mark.svg)
 
 ## Colour
 
-| Role | Light | Dark |
+Dark is the default. The header appearance control remembers the user's choice.
+
+| Token | Dark | Light |
 | --- | --- | --- |
-| Canvas | #F8F4F1 | #19151D |
-| Surface | #FFFBF8 | #241E29 |
-| Raised or selected surface | #F1E8E4 | #302531 |
-| Primary text | #231E28 | #FAF0EF |
-| Secondary text | #62545F | #C9B7C3 |
-| Accent | #A6372F | #FFA797 |
-| Text on accent | #FFF4EC | #381C23 |
-| Accent tint | #F8E1DC | #45262E |
-| Decorative divider | #DBCECE | #4B3B4A |
-| Input outline | #8D7782 | #A38E9E |
+| Canvas | #09090B | #FAFAFA |
+| Surface | #111113 | #F4F4F5 |
+| Elevated | #18181B | #FFFFFF |
+| Divider | #27272A | #E4E4E7 |
+| Text | #FAFAFA | #18181B |
+| Secondary text | #A1A1AA | #52525B |
+| Brand swatch | #D97745 | #D97745 |
+| Interactive accent | #D97745 | #A2431B |
+| Accent hover | #C26435 | #803316 |
+| Input outline | #71717A | #71717A |
 
-Coral identifies primary actions, links, and focus. Use the quieter accent tint for selected options, errors, and confirmations. Pair the tint with explicit copy so the state is apparent without colour. The website uses the dark palette by default. The light values are retained for brand materials. Over photography, use warm white and a deep ink scrim.
+The light interactive accent uses a darker terracotta for readable links and focus indicators. Semantic colours are success #22C55E, warning #EAB308, error #EF4444 and information #3B82F6. Pair status colour with text or an icon.
 
-## Typography
+## Typography and spacing
 
-Use Outfit Variable for display and body. Use weights around 600 for display, 550–630 for labels and controls, and 400 for body. Set large headings with tighter tracking and keep paragraphs under roughly 60 characters per line. NODE0 uses a self-hosted Latin subset with Segoe UI as fallback. [Adobe Fonts specimen](https://fonts.adobe.com/fonts/outfit)
+Use locally bundled Geist for UI and Geist Mono for dates and numeric metadata. Target 56 to 72 px for the desktop landing headline, 14 to 16 px for body text and 11 to 12 px for compact metadata. Use an 8 px spacing grid, 40 px default controls, 32 px compact controls, an 8 px control radius and a 12 px panel radius. Use one-pixel borders to establish hierarchy.
 
-## Imagery
+## Components
 
-Lead with architecture or documentary-style photography related to Jaipur. Use close, structural crops that leave room for readable headings. The cover image is a generated interpretation of Hawa Mahal and is used as atmosphere. Use verified source material for directory claims.
+The app owns its component source. The Button follows the shadcn/ui composition pattern with Radix Slot and CVA variants, while using NODE0's native CSS tokens. Use Button with asChild for links, Input with a visible label, and Notice for status or error messages. Use Lucide for new icons and hide decorative icons from assistive technology. Keep keyboard focus visible. Respect reduced motion for transitions.
 
-## Components and motion
+- [Shared tokens](../apps/web/app/ui/tokens.css)
+- [Component styles](../apps/web/app/ui/components.css)
+- [Button](../apps/web/app/ui/button.tsx)
+- [Input](../apps/web/app/ui/input.tsx)
+- [Notice](../apps/web/app/ui/notice.tsx)
 
-Use 14 px corners for controls, cards and smaller surfaces, and 24 px corners for major panels. Use borders and surface tints to group content. For forms, keep labels visible and show the checked state on the whole option. Use one primary action per form.
-
-The homepage introduction uses a short entrance. Its desktop photo responds to scroll and the browse section enters once as it comes into view. Forms use immediate state, with brief press feedback. All GSAP motion and CSS transforms on interaction respect reduced-motion preferences. The application stylesheet holds the shared tokens.
+Use Jaipur architectural imagery on the public landing page. The current hero is a generated interpretation of Hawa Mahal. Profiles and research should show attributable source material.

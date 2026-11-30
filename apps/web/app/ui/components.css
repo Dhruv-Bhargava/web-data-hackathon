@@ -1,0 +1,35 @@
+.ui-button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1);
+  width: fit-content; min-height: var(--control-height); padding: .45rem .875rem;
+  border: 1px solid transparent; border-radius: var(--radius); font: inherit; font-size: .875rem;
+  font-weight: 600; line-height: 1.2; text-decoration: none; cursor: pointer; }
+.ui-button-primary { background: var(--accent); color: var(--accent-ink); }
+.ui-button-primary:hover { background: var(--accent-hover); color: var(--accent-ink); }
+.ui-button-secondary { background: var(--surface); color: var(--ink); border-color: var(--control); }
+.ui-button-ghost { background: transparent; color: var(--ink); }
+.ui-button-secondary:hover, .ui-button-ghost:hover { background: var(--surface-muted); color: var(--ink); }
+.ui-button-compact { min-height: 2rem; padding-inline: .65rem; }
+.ui-button:disabled { opacity: .54; cursor: not-allowed; }
+.ui-input { display: block; }
+.ui-notice { display: flex; gap: var(--space-1); align-items: flex-start; padding: .75rem var(--space-2);
+  font-size: .875rem; border: 1px solid var(--line); border-inline-start: 3px solid var(--info);
+  border-radius: var(--radius); background: var(--surface-muted); color: var(--status-ink); }
+.ui-notice svg { flex-shrink: 0; margin-top: .125rem; }
+.ui-notice-success { border-inline-start-color: var(--success); }
+.ui-notice-error { border-inline-start-color: var(--danger); }
+@media (prefers-reduced-motion: no-preference) {
+  .ui-button { transition: background-color var(--motion-fast), transform var(--motion-fast); }
+  .ui-button:active:not(:disabled) { transform: translateY(1px); }
+}
+
+.theme-toggle { min-width: 2rem; padding-inline: .3rem; }
+@media (max-width: 520px) {
+  .site-header nav { gap: .35rem; font-size: .82rem; }
+  .site-header nav .ui-button { font-size: .75rem; }
+  .site-header nav .ui-button-primary { padding-inline: .35rem; }
+  .site-header nav .ui-button-primary svg { display: none; }
+}
+
+@media (max-width: 380px) {
+  .site-header .header-inner { align-items: center; gap: .5rem; }
+  .site-header .header-inner nav { justify-content: flex-end; flex-wrap: wrap; gap: .25rem .45rem; padding-block: .4rem; }
+}

@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { Button } from "../ui/button";
+import { Input } from "../ui/input";
+import { Notice } from "../ui/notice";
 import { directoryRequest, type Entity } from "../directory";
 
 const categories = [
@@ -52,7 +55,7 @@ export default async function Discover({
         <form action="/discover" className="directory-filter" aria-label="Filter directory">
           <label>
             Search
-            <input type="search" name="q" defaultValue={q} maxLength={120} placeholder="Try incubation or software" />
+            <Input type="search" name="q" defaultValue={q} maxLength={120} placeholder="Try incubation or software" />
           </label>
           <label>
             Category
@@ -62,16 +65,16 @@ export default async function Discover({
           </label>
           <label>
             Location
-            <input name="location" defaultValue={location} maxLength={100} placeholder="Jaipur" />
+            <Input name="location" defaultValue={location} maxLength={100} placeholder="Jaipur" />
           </label>
           <label>
             Sector
-            <input name="sector" defaultValue={sector} maxLength={100} placeholder="SaaS" />
+            <Input name="sector" defaultValue={sector} maxLength={100} placeholder="SaaS" />
           </label>
-          <button type="submit">Search</button>
+          <Button type="submit">Search</Button>
         </form>
         {results === null ? (
-          <p className="empty" role="status">The directory is temporarily unavailable. Try searching again in a moment.</p>
+          <Notice tone="error">The directory is temporarily unavailable. Try again shortly.</Notice>
         ) : (
           <section aria-label="Search results">
             <p className="directory-count">{results.total === 1 ? "1 result" : `${results.total} results`}</p>

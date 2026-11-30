@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Button } from "../ui/button";
+import { Notice } from "../ui/notice";
 import { accountData, getAccount } from "../account";
 import { ResearchRefresh } from "./refresh";
 
@@ -32,7 +34,7 @@ export default async function Research({ searchParams }: {
     <main id="main-content" className="account-page">
       <h1>AI Discovery Assistant</h1>
       <p>Research Jaipur companies and organisations using published directory evidence and live sources where enabled.</p>
-      {error && errors[error] && <p role="alert">{errors[error]}</p>}
+      {error && errors[error] && <Notice tone="error">{errors[error]}</Notice>}
       <form className="account-form" action="/account-api/research" method="post">
         <input type="hidden" name="csrf" value={account.csrf} />
                 <label>Discovery focus <select name="mode">
@@ -44,7 +46,7 @@ export default async function Research({ searchParams }: {
         </select></label>
         <label>What are you looking for? <textarea name="question" minLength={5} maxLength={370} required rows={3}
           placeholder="Find early-stage investors in Jaipur for a B2B SaaS company." /></label>
-        <button type="submit">Start research</button>
+        <Button type="submit">Start research</Button>
       </form>
       {id && !job && <p className="empty">Research job not found.</p>}
       {job && <section className="account-form" aria-labelledby="research-result">

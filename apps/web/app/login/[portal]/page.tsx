@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { Button } from "../../ui/button";
+import { Input } from "../../ui/input";
+import { Notice } from "../../ui/notice";
 import { SetupGraph } from "../../onboarding/graph";
 import { redirect } from "next/navigation";
 import { accountStatus } from "../../account";
@@ -52,10 +55,10 @@ export default async function Portal({
           <input type="hidden" name="role" value={intent.role} />
           <input type="hidden" name="goals" value={intent.goals.join(",")} />
           <input type="hidden" name="operation" value={register ? "register" : "login"} />
-          {emailError && <p role="alert">{emailError}</p>}
-          <label>Email <input name="email" type="email" required autoComplete="email" maxLength={254} /></label>
-          <label>Password <input name="password" type="password" required autoComplete={register ? "new-password" : "current-password"} /></label>
-          <button type="submit">{register ? "Create account" : "Sign in"}</button>
+          {emailError && <Notice tone="error">{emailError}</Notice>}
+          <label>Email <Input name="email" type="email" required autoComplete="email" maxLength={254} /></label>
+          <label>Password <Input name="password" type="password" required autoComplete={register ? "new-password" : "current-password"} /></label>
+          <Button type="submit">{register ? "Create account" : "Sign in"}</Button>
         </form>
         <Link href={`/login/${intent.portal}?${intentQuery(intent)}&mode=${register ? "login" : "register"}`}>
           {register ? "Already have an account? Sign in" : "New to NODE0? Create an account"}

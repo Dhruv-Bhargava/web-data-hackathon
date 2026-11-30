@@ -1,0 +1,49 @@
+/* Brand decisions live here. Component and page rules consume semantic tokens. */
+:root {
+  color-scheme: dark;
+  --canvas: #09090b;
+  --surface: #111113;
+  --surface-muted: #18181b;
+  --line: #27272a;
+  --control: #71717a;
+  --ink: #fafafa;
+  --muted: #a1a1aa;
+  --brand: #d97745;
+  --brand-hover: #c26435;
+  --accent: var(--brand);
+  --accent-hover: var(--brand-hover);
+  --accent-ink: #09090b;
+  --accent-wash: #332016;
+  --success: #22c55e;
+  --warning: #eab308;
+  --danger: #ef4444;
+  --info: #3b82f6;
+  --status-ink: #fafafa;
+  --on-photo: #fafafa;
+  --photo-scrim: #09090b;
+  --space-1: .5rem;
+  --space-2: 1rem;
+  --space-3: 1.5rem;
+  --space-4: 2rem;
+  --radius: .5rem;
+  --round: .75rem;
+  --wrap: 76rem;
+  --control-height: 2.5rem;
+  --motion-fast: 150ms;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --canvas: #fafafa;
+  --surface: #f4f4f5;
+  --surface-muted: #ffffff;
+  --line: #e4e4e7;
+  --control: #71717a;
+  --ink: #18181b;
+  --muted: #52525b;
+  --accent: #a2431b;
+  --accent-hover: #803316;
+  --accent-ink: #fafafa;
+  --accent-wash: #f9e7dd;
+  --status-ink: #18181b;
+}
