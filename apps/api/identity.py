@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 from authlib.integrations.starlette_client import OAuth
 
 SESSION_SECRET = os.getenv("SESSION_SECRET", "")
-APP_ORIGIN = os.getenv("APP_BASE_URL", "http://localhost:3000").rstrip("/")
+APP_ORIGIN = (os.getenv("APP_BASE_URL") or os.getenv("RENDER_EXTERNAL_URL") or "http://localhost:3000").rstrip("/")
 DEVELOPMENT = os.getenv("APP_ENV", "development") == "development"
 origin = urlsplit(APP_ORIGIN)
 ENABLED = len(SESSION_SECRET) >= 32 and not (origin.path or origin.query or origin.fragment or origin.username or origin.password) and (

@@ -13,7 +13,8 @@ from models import ResearchJob
 router = APIRouter(prefix="/account-api")
 SCRAPINGDOG_KEY = os.getenv("SCRAPINGDOG_API_KEY", "")
 AI_KEY = os.getenv("OPENROUTER_API_KEY") or os.getenv("AI_API_KEY", "")
-AI_MODEL = os.getenv("AI_MODEL") or "openrouter/auto"
+AI_MODEL = os.getenv("AI_MODEL") or "openrouter/free"
+DAILY_LIMIT = max(1, int(os.getenv("RESEARCH_DAILY_LIMIT", "8")))
 
 
 def queue_job(owner_id, question):
@@ -23,7 +24,7 @@ def queue_job(owner_id, question):
         daily = ResearchJob.created_at >= now - timedelta(days=1)
         total = db.scalar(select(func.count()).select_from(ResearchJob).where(daily))
         mine = db.scalar(select(func.count()).select_from(ResearchJob).where(daily, ResearchJob.owner_id == owner_id))
-        if total >= 60 or mine >= 10:
+        if total >= DAILY_LIMIT or mine >= min(3, DAILY_LIMIT):
             return None
         job = ResearchJob(id=str(uuid4()), owner_id=owner_id, question=question, status="queued",
                           created_at=now, attempts=0, sources=[], findings=[], error="")

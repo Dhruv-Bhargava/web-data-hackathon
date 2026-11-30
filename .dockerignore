@@ -1,0 +1,14 @@
+.git
+.github
+**/.env*
+**/.startup-logs
+**/node_modules
+**/.next
+**/.venv
+**/__pycache__
+**/*.pyc
+**/*.tsbuildinfo
+legacy-review.csv
+CONTEXT.md
+contexxt.txt
+docs

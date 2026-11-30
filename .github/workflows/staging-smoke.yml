@@ -1,0 +1,25 @@
+name: Staging smoke
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start clean release stack
+        run: docker compose -f compose.staging.yaml up --build -d --wait
+      - name: Verify public routes and guest authorization
+        run: python3 scripts/smoke_staging.py
+      - name: Print staging logs on failure
+        if: failure()
+        run: docker compose -f compose.staging.yaml logs --no-color --tail 150
+      - name: Stop release stack
+        if: always()
+        run: docker compose -f compose.staging.yaml down

@@ -6,6 +6,7 @@ NODE0 helps Jaipur startup ecosystem participants discover people and organisati
 - [Hackathon scope and acceptance criteria](docs/mvp.md)
 - [Architecture and data model](docs/architecture.md)
 - [Brand kit](docs/brand-kit.md)
+- [Free staging and deployment runbook](docs/deployment.md)
 - [Legacy workbook mapping](docs/legacy-import.md)
 
 ## Local development
@@ -59,10 +60,10 @@ Onboarding uses the three roles and seven purposes. When several purposes are se
 
 The student portal is selected by interest in alumni discovery. Founder claims are evidence submissions with pending review status. The public directory is available to guests. Sign-in requires a configured OIDC provider.
 
-Use OPENROUTER_API_KEY and SCRAPINGDOG_API_KEY for the planned research integrations. The template sets the OpenRouter base URL and derives AI_API_KEY from OPENROUTER_API_KEY. Leave AI_MODEL blank until you choose a model. The Google and GitHub client variables are reserved for direct login adapters. The current sign-in flow reads the OIDC variables above.
+Use OPENROUTER_API_KEY and SCRAPINGDOG_API_KEY for the planned research integrations. The template sets the OpenRouter base URL and derives AI_API_KEY from OPENROUTER_API_KEY. Leave AI_MODEL blank until you choose a model. Google, GitHub, and managed OIDC sign-in each use their own client settings.
 
 Google and GitHub sign-in are enabled when their respective CLIENT_ID and CLIENT_SECRET settings are present and SESSION_SECRET and APP_BASE_URL are valid. Register APP_BASE_URL plus /account-api/callback in each provider’s application. Accounts are keyed to their provider and immutable provider identifier. Signing in through two providers creates separate accounts.
 
 ## Live research worker
 
-Start a worker alongside the API with `./.venv/Scripts/python.exe apps/api/research_worker.py` after applying migrations. Jobs are durable in PostgreSQL, use a bounded lease and retry count, and stay private to the requesting account. The initial release uses PostgreSQL for queue coordination. A worker makes one metered Scrapingdog search per attempt and may retrieve one page from the curated public sources. The default OpenRouter model is openrouter/auto when AI_MODEL is blank. It receives the public source excerpts and the submitted question. Search results are candidates for review.
+Start a worker alongside the API with `./.venv/Scripts/python.exe apps/api/research_worker.py` after applying migrations. Jobs are durable in PostgreSQL, use a bounded lease and retry count, and stay private to the requesting account. The initial release uses PostgreSQL for queue coordination. A worker makes one metered Scrapingdog search per attempt and may retrieve one page from the curated public sources. The default OpenRouter model is openrouter/free when AI_MODEL is blank. It receives the public source excerpts and the submitted question. Search results are candidates for review.
