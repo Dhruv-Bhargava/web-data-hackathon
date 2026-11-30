@@ -1,14 +1,13 @@
+from datetime import date
 from enum import StrEnum
 
-from fastapi import FastAPI, Query
-from pydantic import BaseModel
+from fastapi import FastAPI, HTTPException, Query
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import func, or_, select, text
+from sqlalchemy.exc import SQLAlchemyError
 
-
-class EntityKind(StrEnum):
-    person = "person"
-    startup = "startup"
-    organisation = "organisation"
-    event = "event"
+from database import Session
+from models import Claim, Entity, Role, Source
 
 
 class DiscoveryKind(StrEnum):
@@ -17,36 +16,42 @@ class DiscoveryKind(StrEnum):
     investor = "investor"
     organisation = "organisation"
     event = "event"
+    alumnus = "alumnus"
 
 
-class Entity(BaseModel):
+class DirectoryEntry(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: str
     name: str
-    kind: EntityKind
-    location: str = "Jaipur"
+    kind: str
+    location: str
+    sector: str
     summary: str
-    roles: tuple[str, ...] = ()
 
 
 class EntityList(BaseModel):
-    items: list[Entity]
+    items: list[DirectoryEntry]
     total: int
+    limit: int
+    offset: int
 
 
-ENTITIES = (
-    Entity(id="demo-person", name="Sample Founder", kind="person",
-           summary="Builds AI tooling for student teams.", roles=("founder", "mentor")),
-    Entity(id="demo-startup", name="Sample Ledger", kind="startup",
-           summary="Develops inventory software for small businesses."),
-    Entity(id="demo-investor", name="Sample Seed Collective", kind="organisation",
-           summary="Invests in early-stage software companies.", roles=("investor",)),
-    Entity(id="demo-organisation", name="Sample Campus Incubator", kind="organisation",
-           summary="Runs entrepreneurship workshops and mentoring programmes."),
-    Entity(id="demo-event", name="Sample Jaipur AI Meetup", kind="event",
-           summary="A meetup for founders and students building with AI."),
-)
+class Evidence(BaseModel):
+    field: str
+    value: str
+    status: str
+    checked_on: date | None
+    url: str
+    title: str
 
-app = FastAPI(title="NODE0 API", version="0.1.0")
+
+class Profile(DirectoryEntry):
+    roles: list[str]
+    evidence: list[Evidence]
+
+
+app = FastAPI(title="NODE0 API", version="0.2.0")
 
 
 @app.get("/health")
@@ -54,24 +59,71 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.get("/ready")
+def ready() -> dict[str, str]:
+    try:
+        with Session() as session:
+            session.execute(text("SELECT 1 FROM entities LIMIT 1"))
+    except SQLAlchemyError:
+        raise HTTPException(503, "Directory database unavailable") from None
+    return {"status": "ready"}
+
+
 @app.get("/api/v1/entities")
 def list_entities(
     q: str = Query(default="", max_length=120),
     kind: DiscoveryKind | None = None,
+    location: str = Query(default="", max_length=100),
+    sector: str = Query(default="", max_length=100),
+    limit: int = Query(default=24, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
 ) -> EntityList:
-    terms = q.casefold().split()
-    items = []
-    for entity in ENTITIES:
-        if kind == DiscoveryKind.investor:
-            if "investor" not in entity.roles:
-                continue
-        elif kind is not None and entity.kind != kind:
-            continue
+    filters = [Entity.published.is_(True)]
+    if kind in (DiscoveryKind.investor, DiscoveryKind.alumnus):
+        filters.append(select(Role.entity_id).where(Role.entity_id == Entity.id, Role.role == kind).exists())
+    elif kind:
+        filters.append(Entity.kind == kind)
 
-        searchable = " ".join(
-            (entity.name, entity.summary, entity.location, *entity.roles)
-        ).casefold()
-        if all(term in searchable for term in terms):
-            items.append(entity)
+    if location.strip():
+        filters.append(func.lower(Entity.location) == location.strip().lower())
+    if sector.strip():
+        filters.append(func.lower(Entity.sector) == sector.strip().lower())
+    for term in q.lower().split():
+        filters.append(or_(*(
+            func.lower(column).contains(term, autoescape=True)
+            for column in (Entity.name, Entity.summary, Entity.sector, Entity.location)
+        ), select(Role.entity_id).where(
+            Role.entity_id == Entity.id, func.lower(Role.role).contains(term, autoescape=True),
+        ).exists()))
 
-    return EntityList(items=items, total=len(items))
+    with Session() as session:
+        total = session.scalar(select(func.count()).select_from(Entity).where(*filters))
+        entities = session.scalars(
+            select(Entity).where(*filters).order_by(Entity.name, Entity.id).offset(offset).limit(limit)
+        )
+        return EntityList(
+            total=total,
+            limit=limit,
+            offset=offset,
+            items=[DirectoryEntry.model_validate(entity) for entity in entities],
+        )
+
+
+@app.get("/api/v1/entities/{entity_id}")
+def entity_profile(entity_id: str) -> Profile:
+    with Session() as session:
+        entity = session.scalar(select(Entity).where(Entity.id == entity_id, Entity.published.is_(True)))
+        if entity is None:
+            raise HTTPException(404, "Entity not found")
+        roles = session.scalars(select(Role.role).where(Role.entity_id == entity_id).order_by(Role.role))
+        evidence = session.execute(
+            select(Claim.field, Claim.value, Claim.status, Claim.checked_on, Source.url, Source.title)
+            .join(Source, Source.id == Claim.source_id)
+            .where(Claim.entity_id == entity_id, Claim.status == "source_checked")
+            .order_by(Claim.field, Source.url)
+        )
+        return Profile(
+            **DirectoryEntry.model_validate(entity).model_dump(),
+            roles=list(roles),
+            evidence=[Evidence.model_validate(row._mapping) for row in evidence],
+        )
