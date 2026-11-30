@@ -20,7 +20,18 @@ EVENT_DATES = {
     "muj-alumni-engineering-to-business": (date(2024, 11, 18), date(2024, 11, 18)),
 }
 
+SCRAPINGDOG_ABOUT = "https://www.scrapingdog.com/about/"
+
 SEEDS = (
+    ("scrapingdog", "startup", "Scrapingdog", "Data infrastructure",
+     "A Jaipur-based company providing web data extraction APIs.",
+     "https://www.linkedin.com/company/scrapingdog/", "Scrapingdog company profile", ()),
+    ("manthan-koolwal", "person", "Manthan Koolwal", "Data infrastructure",
+     "Founder of Scrapingdog.",
+     SCRAPINGDOG_ABOUT, "Scrapingdog founder biographies", ("founder",)),
+    ("darshan-khandelwal", "person", "Darshan Khandelwal", "Data infrastructure",
+     "CTO and co-founder of Scrapingdog. Previously launched SerpDog, which was integrated with Scrapingdog.",
+     SCRAPINGDOG_ABOUT, "Scrapingdog founder biographies", ("founder",)),
     ("sameer-kumar-mishra", "person", "Sameer Kumar Mishra", "Education",
      "Founder of NavKaushal and Mechanical Engineering alumnus of Manipal University Jaipur.",
      "https://jaipur.manipal.edu/fosta/img/programs/news-letter/Newsletter-July-Dec-2025.pdf",
@@ -102,6 +113,21 @@ def seed(session):
         save_claim(session, entity_id, source_id, "summary", summary, "source_checked", date(2026, 11, 30))
         for role in roles:
             session.execute(insert(Role).values(entity_id=entity_id, role=role).on_conflict_do_nothing())
+    founder_source = save_source(session, SCRAPINGDOG_ABOUT, "Scrapingdog founder biographies")
+    for person, kind, description in (
+        ("manthan-koolwal", "founder_of", "Manthan Koolwal is the founder of Scrapingdog."),
+        ("darshan-khandelwal", "cofounder_cto_of", "Darshan Khandelwal is the CTO and co-founder of Scrapingdog."),
+    ):
+        session.execute(insert(Relationship).values(
+            origin_id=person, target_id="scrapingdog", kind=kind,
+        ).on_conflict_do_nothing())
+        save_claim(session, "scrapingdog", founder_source, kind, description, "source_checked", date(2026, 11, 30))
+    for url, title in (
+        ("https://www.linkedin.com/company/scrapingdog/", "Scrapingdog on LinkedIn"),
+        ("https://x.com/scrapingdog", "Scrapingdog on X"),
+    ):
+        social_source = save_source(session, url, title)
+        save_claim(session, "scrapingdog", social_source, "official_profile", title, "source_checked", date(2026, 11, 30))
     contact_source = save_source(session, "https://www.rvcf.org/contact.php", "RVCF contact page")
     save_claim(session, "rvcf", contact_source, "professional_contact", "info@rvcf.org", "source_checked", date(2026, 11, 30))
     session.execute(insert(Relationship).values(

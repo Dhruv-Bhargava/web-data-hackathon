@@ -12,7 +12,7 @@ from accounts import setup_accounts
 from research import router as research_router
 from projects import router as projects_router
 from database import Session
-from models import Claim, Entity, Role, Source
+from models import Claim, Entity, Relationship, Role, Source
 
 
 class DiscoveryKind(StrEnum):
@@ -53,9 +53,16 @@ class Evidence(BaseModel):
     title: str
 
 
+class RelatedProfile(BaseModel):
+    id: str
+    name: str
+    relationship: str
+
+
 class Profile(DirectoryEntry):
     roles: list[str]
     evidence: list[Evidence]
+    founders: list[RelatedProfile]
 
 
 app = FastAPI(title="NODE0 API", version="0.2.0")
@@ -136,8 +143,21 @@ def entity_profile(entity_id: str) -> Profile:
             .where(Claim.entity_id == entity_id, Claim.status == "source_checked")
             .order_by(Claim.field, Source.url)
         )
+        founders = db_founders(session, entity_id)
         return Profile(
             **DirectoryEntry.model_validate(entity).model_dump(),
             roles=list(roles),
             evidence=[Evidence.model_validate(row._mapping) for row in evidence],
+            founders=founders,
         )
+
+
+def db_founders(session, entity_id):
+    rows = session.execute(
+        select(Entity.id, Entity.name, Relationship.kind)
+        .join(Relationship, Relationship.origin_id == Entity.id)
+        .where(Relationship.target_id == entity_id, Entity.published.is_(True),
+               Relationship.kind.in_(("founder_of", "cofounder_cto_of", "founded")))
+        .order_by(Entity.name)
+    )
+    return [RelatedProfile(id=id, name=name, relationship=kind) for id, name, kind in rows]

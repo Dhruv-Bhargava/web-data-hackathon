@@ -4,6 +4,7 @@ import { directoryRequest, type Entity } from "../../directory";
 
 type Profile = Entity & {
   roles: string[];
+  founders: { id: string; name: string; relationship: string }[];
   evidence: { field: string; value: string; url: string; title: string; checked_on: string | null }[];
 };
 
@@ -30,6 +31,14 @@ export default async function EntityProfile({ params }: { params: Promise<{ id: 
             <li key={item.url}>{item.value} · <a href={item.url}>{item.title}</a></li>
           ))}</ul>
           : <p>No verified professional contact is available.</p>}
+      </section>}
+      {entity.founders.length > 0 && <section aria-labelledby="founders-heading">
+        <h2 id="founders-heading">Founding team</h2>
+        <ul className="evidence-list">{entity.founders.map((person) => (
+          <li key={person.id}><Link href={`/entities/${person.id}`}>{person.name}</Link>
+            <p>{person.relationship === "cofounder_cto_of" ? "CTO and co-founder" : "Founder"}</p>
+          </li>
+        ))}</ul>
       </section>}
       <section aria-labelledby="evidence-heading">
         <h2 id="evidence-heading">Source evidence</h2>
