@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   robots: noIndex,
   title: { default: "NODE0 | Jaipur’s startup ecosystem", template: "%s | NODE0" },
   description: "Discover Jaipur’s startups, founders, investors, events and organisations. Explore profiles with published sources.",
-  icons: { icon: "/brand/node0-mark.svg" },
+  icons: { icon: { url: "/brand/node0-favicon.png", type: "image/png", sizes: "64x64" } },
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
@@ -31,7 +31,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <header className="site-header">
           <div className="shell header-inner">
             <Link className="wordmark" href="/">
-              <Image src="/brand/node0-mark.svg" alt="" width={34} height={34} />
+              <Image src="/brand/node0-symbol.webp" alt="" width={34} height={34} unoptimized />
               NODE0
             </Link>
             <nav aria-label="Main navigation">

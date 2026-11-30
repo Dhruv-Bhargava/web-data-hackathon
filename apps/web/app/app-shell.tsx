@@ -64,8 +64,8 @@ export function AppShell({ children, publicHeader, publicFooter, theme, name, cs
     <div className="app-shell" data-collapsed={collapsed}>
       <aside className="app-sidebar">
         <div className="app-brand">
-          <Link className="wordmark" href="/dashboard" aria-label="NODE0 overview">
-            <Image src="/brand/node0-mark.svg" alt="" width={28} height={28} /><span>NODE0</span>
+          <Link className="wordmark" href="/" aria-label="NODE0 home">
+            <Image src="/brand/node0-symbol.webp" alt="" width={28} height={28} unoptimized /><span>NODE0</span>
           </Link>
           <button className="app-collapse" type="button" title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed}

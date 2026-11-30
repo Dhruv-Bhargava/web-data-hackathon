@@ -229,16 +229,35 @@ time, .directory-count { font-family: var(--font-geist-mono), monospace; font-va
 .hero .eyebrow { color: #ffc18d; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .hero-scene { position: relative; z-index: 1; width: 100%; aspect-ratio: 1; display: grid; place-items: center; perspective: 750px; pointer-events: none; }
-.orbital-system { position: relative; width: min(100%, 24rem); aspect-ratio: 1; display: grid; place-items: center; transform-style: preserve-3d; transform: rotateY(-12deg) rotateX(9deg); }
+.orbital-system { position: relative; width: min(100%, 24rem); aspect-ratio: 1; display: grid; place-items: center; }
+.orbital-rings { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateY(-12deg) rotateX(9deg); }
 .orbit { position: absolute; inset: 5%; border-radius: 50%; border: 1px solid #ffcfab97; box-shadow: inset 0 0 1.2rem #ffae782b, 0 0 1.2rem #ffae782b; transform: rotateX(var(--tilt)) rotateZ(var(--rotation)); }
 .orbit::after { content: ""; position: absolute; top: 12%; left: 13%; width: .65rem; aspect-ratio: 1; border-radius: 50%; background: #ffe5cb; box-shadow: 0 0 1.2rem .2rem #ffa374; }
-.orbit-one { --tilt: 58deg; --rotation: 30deg; }
-.orbit-two { --tilt: 66deg; --rotation: -49deg; inset: 2%; }
-.orbit-three { --tilt: 36deg; --rotation: 75deg; inset: 13%; }
-.orbital-core { display: grid; place-items: center; width: 30%; aspect-ratio: 1; border-radius: 50%; font-size: clamp(1.2rem, 3vw, 2.5rem); font-weight: 700; color: #fff6ef; background: radial-gradient(circle at 35% 30%, #cb8b78, #603747 53%, #241723 86%); border: 1px solid #ffd1aeaa; box-shadow: 0 0 4rem #e2907580; }
+.orbit-one { --tilt: 58deg; --rotation: 30deg; --duration: 24s; }
+.orbit-two { --tilt: 66deg; --rotation: -49deg; --duration: 28s; inset: 2%; }
+.orbit-three { --tilt: 36deg; --rotation: 75deg; --duration: 22s; inset: 13%; }
+.orbital-core { position: relative; z-index: 1; display: grid; place-items: center; width: 30%; aspect-ratio: 1; }
+.orbital-core::before {
+  content: "";
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+  background-color: #e88650;
+  filter: blur(1.35rem);
+  opacity: .22;
+}
+.orbital-symbol { position: relative; display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
 @media (prefers-reduced-motion: no-preference) {
-  .orbital-system { animation: orbit-drift 8s ease-in-out 2 alternate; }
-  @keyframes orbit-drift { to { transform: translateY(-.65rem) rotateY(20deg) rotateX(-13deg); } }
+  .orbit { animation: orbit-revolution var(--duration) linear infinite; }
+  .orbit-two { animation-direction: reverse; }
+  .orbital-symbol { animation: orbital-logo-float 6s ease-in-out infinite; }
+  @keyframes orbit-revolution {
+    to { transform: rotateX(var(--tilt)) rotateZ(calc(var(--rotation) + 1turn)); }
+  }
+  @keyframes orbital-logo-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+  }
 }
 .home-directory { display: block; margin-top: clamp(2.6rem, 5vw, 4rem); }
 .browse-heading, .directory-heading { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
@@ -299,6 +318,7 @@ time, .directory-count { font-family: var(--font-geist-mono), monospace; font-va
 .app-shell { --rail: 14rem; display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); flex: 1; }
 .app-shell[data-collapsed="true"] { --rail: 4.15rem; }
 .app-sidebar { display: flex; flex-direction: column; align-self: start; position: sticky; top: 0; height: 100dvh; min-width: 0; padding: 1rem .65rem; border-right: 1px solid var(--line); background: var(--surface); }
+.wordmark img { flex: 0 0 auto; object-fit: contain; }
 .app-brand, .app-sidebar-footer { display: flex; align-items: center; justify-content: space-between; gap: .45rem; }
 .app-brand { padding: 0 .25rem .85rem; }
 .app-collapse { display: grid; place-items: center; padding: .45rem; border: 0; background: transparent; color: var(--muted); border-radius: var(--radius); }
