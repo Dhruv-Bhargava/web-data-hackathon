@@ -254,7 +254,7 @@ export function DeepResearch({ initial, entityId, csrf, name, relations, company
         </dd>
       </div>)}</dl>
     </details>}
-    {(!company && plots.length > 0 || events.length > 0) &&
+    {(!company && plots.length > 0 || events.length > 0 || from || to) &&
       <div className="deep-date-filter">
         <label>History from <input type="date" value={from} onChange={event => setFrom(event.target.value)} /></label>
         <label>History to <input type="date" value={to} onChange={event => setTo(event.target.value)} /></label>

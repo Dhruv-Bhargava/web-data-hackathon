@@ -147,7 +147,7 @@ export function HistoricalPerformance({ series, sources, from, to, milestones = 
   const firstValue = first?.length === 1 ? first[0] : undefined;
   const lastValue = latest?.length === 1 ? latest[0] : undefined;
   const elapsed = firstValue && lastValue ? (Date.parse(end(lastValue.period)) - Date.parse(end(firstValue.period))) / 86_400_000 : 0;
-  const comparableEndpoints = Boolean(firstValue && lastValue && firstValue.period.length === lastValue.period.length
+  const comparableEndpoints = Boolean(!active.kind.endsWith("_min") && firstValue && lastValue && firstValue.period.length === lastValue.period.length
     && (active.kind !== "revenue" && active.kind !== "profit" || active.scope !== "reported period"));
   const growth = comparableEndpoints && elapsed > 0 && firstValue && lastValue
     ? active.unit === "%" ? lastValue.value - firstValue.value

@@ -129,26 +129,39 @@ def preserve_history(previous, current):
         return current
     indexed = {source["id"]: source for source in previous.get("sources", [])}
     current_sources = list(current["sources"])
-    current_records = list(current["records"])
+    current_records = [dict(row) for row in current["records"]]
     preserved_kinds = METRICS.keys() | {"round", "funding", "historical_insight"}
     next_id = max((source["id"] for source in current_sources), default=0) + 1
     remapped = {}
     key = lambda row, source: (row["company"], row["kind"], row["period"], row["value"], row.get("unit"),
                                row.get("quality"), row.get("reporting_basis"), row.get("quote"), source["url"])
     current_index = {source["id"]: source for source in current_sources}
-    seen = {key(row, current_index[row["source"]]) for row in current_records if row["source"] in current_index}
+    seen = {key(row, current_index[row["source"]]): row for row in current_records if row["source"] in current_index}
+    source_ids = {(source["url"], source.get("retrieved_at")): source["id"] for source in current_sources}
     for row in previous.get("records", []):
         source_id = row["source"]
-        if row["kind"] not in preserved_kinds or source_id not in indexed or key(row, indexed[source_id]) in seen:
+        if row["kind"] not in preserved_kinds or source_id not in indexed:
             continue
+        observation_key = key(row, indexed[source_id])
+        references = []
         for reference in dict.fromkeys([source_id, *row.get("source_ids", [])]):
-            if reference in indexed and reference not in remapped:
-                remapped[reference] = next_id
-                current_sources.append(dict(indexed[reference], id=next_id))
-                next_id += 1
-        adapted = dict(row, source=remapped[source_id])
-        if row.get("source_ids"):
-            adapted["source_ids"] = [remapped[reference] for reference in row["source_ids"] if reference in remapped]
-        current_records.append(adapted)
-        seen.add(key(row, indexed[source_id]))
+            if reference not in indexed:
+                continue
+            if reference not in remapped:
+                original = indexed[reference]
+                identity = (original["url"], original.get("retrieved_at"))
+                if identity not in source_ids:
+                    source_ids[identity] = next_id
+                    current_sources.append(dict(original, id=next_id))
+                    next_id += 1
+                remapped[reference] = source_ids[identity]
+            references.append(remapped[reference])
+        if matching := seen.get(observation_key):
+            matching["source_ids"] = list(dict.fromkeys([
+                matching["source"], *(matching.get("source_ids") or []), *references,
+            ]))
+        else:
+            adapted = dict(row, source=remapped[source_id], source_ids=references)
+            current_records.append(adapted)
+            seen[observation_key] = adapted
     return {**current, "sources": current_sources, "records": current_records}

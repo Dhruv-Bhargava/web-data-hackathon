@@ -130,7 +130,9 @@ def presented_report(db, entity):
             continue
         for proof in field.get("evidence", []):
             if (not proof.get("verified") or proof.get("number") is None or not proof.get("unit")
-                    or not proof.get("period") or not source_url(proof.get("url")) or not proof.get("retrieved_at")):
+                    or not proof.get("period") or not source_url(proof.get("url")) or not proof.get("retrieved_at")
+                    or re.search(r"\b(?:forecast\w*|project(?:ed|ion\w*)|expected|estimat\w*|target\w*)\b",
+                                 proof.get("quote") or "", re.I)):
                 continue
             key = (proof["url"], proof["retrieved_at"])
             if key not in ids:
@@ -463,9 +465,6 @@ def validate_records(records, subject, sources):
             # Titles are also displayed directly. Qualitative text cannot substitute for numeric evidence.
             if re.search(r"[\d$€£₹%]", label):
                 label = source["title"] if item.kind == "news" else item.kind.capitalize()
-        key = (item.kind, name, period, label.casefold() if item.kind in {"news", "acquisition",
-               "partnership", "expansion", "launch", "historical_insight"} else "", item.source if item.kind in {"news", "round", "historical_insight"} else 0,
-               label.casefold() if item.kind == "round" else "")
         detail = clean(item.detail, 450)
         if item.kind in NUMERIC:
             detail = ""
@@ -489,10 +488,21 @@ def validate_records(records, subject, sources):
             "fiscal_year": r"\bfiscal year\b|\bfinancial year\b|\bFY[ -]?\d{2,4}\b",
             "calendar_year": r"\bcalendar year\b",
             "quarter": r"\bquarter\b|\bQ[1-4]\b",
-            "month": r"\bmonthly\b|month ended",
+            "month": r"\b(?:monthly|month ended|month of)\b",
         }
-        if reporting_basis != "unknown" and not re.search(basis_patterns[reporting_basis], quote, re.I):
+        partial_period = re.search(
+            r"\b(?:year[ -]to[ -]date|YTD|(?:first|last|past)\s+(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven)"
+            r"\s+(?:months?|weeks?|days?)|(?:[1-9]|1[01]|three|six|nine)[ -]months?\s+ended)\b", quote, re.I
+        )
+        shorter_period = (reporting_basis in {"fiscal_year", "calendar_year"}
+                          and re.search(r"\b(?:quarter|Q[1-4]|half[ -]year|H[12]|month (?:of|ended))\b", quote, re.I))
+        if reporting_basis != "unknown" and (
+            partial_period or shorter_period or not re.search(basis_patterns[reporting_basis], quote, re.I)
+        ):
             reporting_basis = "unknown"
+        key = (item.kind, name, period, label.casefold() if item.kind in {"news", "acquisition",
+               "partnership", "expansion", "launch", "historical_insight"} else "", item.source if item.kind in {"news", "round", "historical_insight"} else 0,
+               label.casefold() if item.kind == "round" else "", reporting_basis if item.kind in NUMERIC else "")
         row = {
             "kind": item.kind, "company": name, "label": label, "detail": detail,
             "period": period, "value": value, "unit": unit,

@@ -70,3 +70,16 @@ class HistoricalPerformanceTests(TestCase):
         self.assertEqual(result["records"][0]["source_ids"], [2])
         self.assertEqual(result["sources"][1]["retrieved_at"], "2025-02-03")
         self.assertEqual(old["records"][0]["source_ids"], [1])
+
+    def test_matching_observation_carries_prior_supporting_sources(self):
+        previous_source = {"id": 1, "url": "https://example.org/report", "retrieved_at": "2025-01-01"}
+        current_source = {**previous_source, "id": 3, "retrieved_at": "2025-02-01"}
+        second = {"id": 2, "url": "https://example.com/report", "retrieved_at": "2025-01-02"}
+        record = {"company": "Example", "kind": "mrr", "period": "2020", "value": 5000, "unit": "USD"}
+        old = {"sources": [previous_source, second], "records": [{**record, "source": 1, "source_ids": [1, 2]}]}
+        new = {"sources": [current_source], "records": [{**record, "source": 3}]}
+        result = preserve_history(old, new)
+        self.assertEqual(len(result["records"]), 1)
+        self.assertEqual(result["records"][0]["source_ids"], [3, 4, 5])
+        self.assertEqual(result["sources"][2]["retrieved_at"], "2025-01-02")
+        self.assertNotIn("source_ids", new["records"][0])
